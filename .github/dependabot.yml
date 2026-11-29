@@ -8,7 +8,8 @@ updates:
     groups:
       shared-workflows:
         patterns:
-          - "budget-buddy-org/budget-buddy-workflows*"
+          - "budget-buddy-org/budget-buddy-workflows"
+          - "budget-buddy-org/budget-buddy-workflows/*"
     commit-message:
       prefix: "chore"
 
