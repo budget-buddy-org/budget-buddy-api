@@ -41,7 +41,7 @@ repositories {
 dependencies {
   val mapstructVersion = "1.6.3"
   val lombokMapstructBindingVersion = "0.2.0"
-  val budgetBuddyContractsVersion = "7.0.2"
+  val budgetBuddyContractsVersion = "7.0.3"
 
   implementation("com.budgetbuddy:budget-buddy-contracts:${budgetBuddyContractsVersion}")
   implementation("org.springframework.boot:spring-boot-starter-webmvc")
