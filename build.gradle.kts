@@ -31,9 +31,14 @@ repositories {
   maven {
     name = "GitHubPackages"
     url = uri("https://maven.pkg.github.com/budget-buddy-org/budget-buddy-contracts")
-    credentials {
-      username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
-      password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+    // Dependabot authenticates through its proxy. Null credentials stop Gradle before HTTP.
+    val actor = providers.gradleProperty("gpr.user").orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull
+    val token = providers.gradleProperty("gpr.key").orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull
+    if (!actor.isNullOrBlank() && !token.isNullOrBlank()) {
+      credentials {
+        username = actor
+        password = token
+      }
     }
   }
 }
