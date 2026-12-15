@@ -107,6 +107,10 @@ To build the project, you need to provide GitHub credentials to access the `budg
 ./gradlew build -Pgpr.user=YOUR_USERNAME -Pgpr.key=YOUR_TOKEN
 ```
 
+Dependabot authenticates through its registry proxy. When a complete credential pair is
+unavailable, Gradle leaves authentication to the proxy so it can resolve private packages
+while updating `gradle.lockfile`. Direct builds still require GitHub Packages access.
+
 ### Java formatting
 
 Spotless formats all Java source sets (production, unit tests, and integration tests)
