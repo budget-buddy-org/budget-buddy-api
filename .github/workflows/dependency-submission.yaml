@@ -20,4 +20,4 @@ permissions:
 
 jobs:
   dependency-submission:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-dependency-submission.yml@301c990d07dae55fc8f03ea63322a208aa8d0d1e
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-dependency-submission.yml@bc4ac772aed93b0ac20d96446aafee7ed3e63e89
