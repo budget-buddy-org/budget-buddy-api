@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'src/**'
+      - '.java-version'
       - 'build.gradle*'
       - 'settings.gradle*'
       - 'gradle/**'
@@ -18,6 +19,7 @@ on:
     types: [ opened, synchronize, reopened ]
     paths:
       - 'src/**'
+      - '.java-version'
       - 'build.gradle*'
       - 'settings.gradle*'
       - 'gradle/**'
@@ -39,7 +41,7 @@ permissions:
 
 jobs:
   ci:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@aa3b68f9a553d900df2df09923b23d5f3b4c247a
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@88ad008784c50dbf84fecd5a3c4ad0af0eaa4c32
     permissions:
       contents: read
       packages: read
@@ -48,7 +50,7 @@ jobs:
   release:
     needs: ci
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.dry-run-release)
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@aa3b68f9a553d900df2df09923b23d5f3b4c247a
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@88ad008784c50dbf84fecd5a3c4ad0af0eaa4c32
     with:
       profile: application
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}

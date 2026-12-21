@@ -18,7 +18,7 @@ REST API for personal budget management. Built with Spring Boot 4 and PostgreSQL
 
 ## Prerequisites
 
-- Java 25
+- Java 25 (Gradle and CI read `.java-version`)
 - Docker & Docker Compose
 - GitHub Packages authentication (see [Building](#building))
 
