@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   commitlint:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/pr-title.yml@aa3b68f9a553d900df2df09923b23d5f3b4c247a
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/pr-title.yml@6b7cab58e3d04a6ee1fbd91b32291be33318d310
