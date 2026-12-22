@@ -15,89 +15,15 @@ on:
         default: false
 permissions:
   contents: read
-concurrency:
-  group: image-build-${{ github.repository }}-${{ github.event.release.tag_name || inputs.ref || github.ref }}
-  cancel-in-progress: false
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      image: ${{ steps.metadata.outputs.image }}
-      version: ${{ steps.metadata.outputs.version }}
-      source-sha: ${{ steps.metadata.outputs.source-sha }}
-      node-version: ${{ steps.metadata.outputs.node-version }}
-      pnpm-version: ${{ steps.metadata.outputs.pnpm-version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref || github.event.release.tag_name || github.ref }}
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-metadata@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
-        id: metadata
-        with:
-          version-file: gradle.properties
-          ref: ${{ inputs.ref || github.event.release.tag_name || github.ref }}
-          publish: ${{ github.event_name == 'release' || inputs.publish }}
-  build:
-    needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux/amd64
-            arch: amd64
-            runner: ubuntu-latest
-          - platform: linux/arm64
-            arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.source-sha }}
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-container@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-gradle@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
-      - name: Build and push a staging image on the native platform
-        id: build
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          IMAGE: ${{ needs.prepare.outputs.image }}
-          PLATFORM: ${{ matrix.platform }}
-          ARCH: ${{ matrix.arch }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          tag="$IMAGE:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$ARCH"
-          ./gradlew bootBuildImage -x test --imagePlatform="$PLATFORM" --imageName="$tag" -Pversion="$VERSION"
-          docker push "$tag"
-          ref=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
-          # Buildpacks emit Docker media types; export OCI before the shared
-          # publisher adds source/version annotations to the final index.
-          docker buildx build --platform "$PLATFORM" \
-            --output "type=image,name=$tag,push=true,oci-mediatypes=true" \
-            --metadata-file "$RUNNER_TEMP/image.json" - <<EOF
-          FROM $ref
-          EOF
-          digest=$(jq -r '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-record@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
-        with:
-          digest: ${{ steps.build.outputs.digest }}
-          platform: ${{ matrix.platform }}
-          version: ${{ needs.prepare.outputs.version }}
-          source-sha: ${{ needs.prepare.outputs.source-sha }}
-  publish:
-    needs: [prepare, build]
+  image:
     permissions:
       contents: read
       packages: write
       security-events: write
       id-token: write
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/publish-image.yml@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/build-image.yml@b1c88fe53702a6ff1bcbe9b90a590e2070f51af2
     with:
-      version: ${{ needs.prepare.outputs.version }}
-      source-sha: ${{ needs.prepare.outputs.source-sha }}
-      publish: ${{ github.event_name == 'release' || inputs.publish }}
+      builder: gradle
+      ref: ${{ inputs.ref }}
+      publish: ${{ inputs.publish || false }}
