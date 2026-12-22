@@ -5,6 +5,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 3
+      exclude:
+        - "budget-buddy-org/budget-buddy-workflows"
+        - "budget-buddy-org/budget-buddy-workflows/*"
     groups:
       shared-workflows:
         patterns:
