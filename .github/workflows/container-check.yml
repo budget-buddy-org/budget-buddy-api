@@ -16,4 +16,4 @@ permissions:
   packages: read
 jobs:
   image:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-image-check.yml@6b7cab58e3d04a6ee1fbd91b32291be33318d310
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-image-check.yml@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1

@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.event.release.tag_name || github.ref }}
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-metadata@6b7cab58e3d04a6ee1fbd91b32291be33318d310
+      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-metadata@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
         id: metadata
         with:
           version-file: gradle.properties
@@ -59,8 +59,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.source-sha }}
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-container@6b7cab58e3d04a6ee1fbd91b32291be33318d310
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-gradle@6b7cab58e3d04a6ee1fbd91b32291be33318d310
+      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-container@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
+      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/setup-gradle@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
       - name: Build and push a staging image on the native platform
         id: build
         env:
@@ -83,7 +83,7 @@ jobs:
           EOF
           digest=$(jq -r '.["containerimage.digest"]' "$RUNNER_TEMP/image.json")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-record@6b7cab58e3d04a6ee1fbd91b32291be33318d310
+      - uses: budget-buddy-org/budget-buddy-workflows/.github/actions/image-record@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
         with:
           digest: ${{ steps.build.outputs.digest }}
           platform: ${{ matrix.platform }}
@@ -96,7 +96,7 @@ jobs:
       packages: write
       security-events: write
       id-token: write
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/publish-image.yml@6b7cab58e3d04a6ee1fbd91b32291be33318d310
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/publish-image.yml@fd68bbb0daa9e29e681e04ce43ec8d6f1236e8c1
     with:
       version: ${{ needs.prepare.outputs.version }}
       source-sha: ${{ needs.prepare.outputs.source-sha }}
