@@ -6,6 +6,7 @@ description = "API for Budget Buddy App"
 
 dependencies {
   val mapstructVersion = "1.6.3"
+  val lombokMapstructBindingVersion = "0.2.0"
 
   implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
   implementation("org.springframework.boot:spring-boot-starter-cache")
@@ -19,7 +20,7 @@ dependencies {
 
   compileOnly("org.projectlombok:lombok")
   annotationProcessor("org.projectlombok:lombok")
-  annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
+  annotationProcessor("org.projectlombok:lombok-mapstruct-binding:$lombokMapstructBindingVersion")
   annotationProcessor("org.mapstruct:mapstruct-processor:$mapstructVersion")
   testCompileOnly("org.projectlombok:lombok")
   testAnnotationProcessor("org.projectlombok:lombok")
