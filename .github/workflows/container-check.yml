@@ -9,6 +9,7 @@ on:
       - 'gradle/**'
       - 'gradlew'
       - 'gradle.properties'
+      - 'gradle.lockfile'
       - 'src/**'
   workflow_dispatch:
 permissions:
