@@ -18,7 +18,7 @@ REST API for personal budget management. Built with Spring Boot 4 and PostgreSQL
 
 ## Prerequisites
 
-- Java 25 (Gradle and CI read `.java-version`)
+- Java 25 (the default for the convention plugin and shared CI)
 - Docker & Docker Compose
 - GitHub Packages authentication (see [Building](#building))
 
@@ -100,11 +100,14 @@ All endpoints require `Authorization: Bearer <access_token>` (JWT issued by the 
 
 ## Building
 
-To build the project, you need to provide GitHub credentials to access the `budget-buddy-contracts` package. You can set `GITHUB_ACTOR` and `GITHUB_TOKEN` environment variables, or provide them via `gradle.properties`:
+The `com.budget.buddy.spring-service` plugin supplies the Java toolchain, shared
+Spring dependencies, contracts, test suites and quality checks. Use credentials
+with read access to both `budget-buddy-gradle-conventions` and `budget-buddy-contracts`.
+Set `GITHUB_ACTOR` and `GITHUB_TOKEN` or configure `gpr.user` and `gpr.key` in
+`~/.gradle/gradle.properties`.
 
 ```bash
-# Build and run tests
-./gradlew build -Pgpr.user=YOUR_USERNAME -Pgpr.key=YOUR_TOKEN
+./gradlew build
 ```
 
 ### Java formatting

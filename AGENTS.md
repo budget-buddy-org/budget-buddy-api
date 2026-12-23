@@ -6,9 +6,9 @@ This file provides guidance for AI agents (Claude Code, Junie, etc.) when workin
 
 ## Quick Start
 
-**Stack:** Java 25, Spring Boot 4.1.2, Spring Data JDBC, PostgreSQL, Liquibase, MapStruct, Lombok
+**Stack:** Java 25, Spring Boot 4.2.1, Spring Data JDBC, PostgreSQL, Liquibase, MapStruct, Lombok
 
-**Prerequisites:** The `budget-buddy-contracts` dependency is fetched from GitHub Packages. Set these before building:
+**Prerequisites:** Gradle resolves `budget-buddy-gradle-conventions` and `budget-buddy-contracts` from GitHub Packages. Set these before building:
 
 ```bash
 export GITHUB_ACTOR=your-github-username
@@ -165,8 +165,9 @@ Domain features (`category`, `transaction`) are **package-by-feature** and exten
 `budget-buddy-contracts` is the **single source of truth**. Controllers implement generated Spring interfaces and all
 request/response DTOs (`Transaction`, `TransactionWrite`, `Problem`, `PaginationMeta`, …) come from the generated
 package — **never hand-write or edit them here**. To change the API surface: update the OpenAPI spec in
-`budget-buddy-contracts` first, publish a new version, bump `budgetBuddyContractsVersion` in `build.gradle.kts`, then
-implement the regenerated interfaces.
+`budget-buddy-contracts` first and publish a new version. The `com.budget.buddy.spring-service` plugin supplies the
+default contracts version. Upgrade the plugin or declare an explicit contracts dependency in `build.gradle.kts`
+to override it. Refresh `gradle.lockfile` before implementing the regenerated interfaces.
 
 - **PUT is full replacement; there is no PATCH.** `updateEntity` overwrites every writable field, nulls included.
   Partial-update (PATCH) endpoints are intentionally not offered — do not reintroduce them.
