@@ -2,9 +2,8 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-    paths:
+    branches: [main]
+    paths: &build-paths
       - 'src/**'
       - '.java-version'
       - 'build.gradle*'
@@ -14,20 +13,10 @@ on:
       - 'gradlew.bat'
       - '.github/workflows/**'
       - 'gradle.properties'
+      - 'gradle.lockfile'
       - 'docker-compose*.yaml'
   pull_request:
-    types: [ opened, synchronize, reopened ]
-    paths:
-      - 'src/**'
-      - '.java-version'
-      - 'build.gradle*'
-      - 'settings.gradle*'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - '.github/workflows/**'
-      - 'gradle.properties'
-      - 'docker-compose*.yaml'
+    paths: *build-paths
   workflow_dispatch:
     inputs:
       dry-run-release:

@@ -1,6 +1,7 @@
 name: CI policy
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 permissions:
@@ -8,3 +9,6 @@ permissions:
 jobs:
   policy:
     uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/consumer-policy.yml@b1c88fe53702a6ff1bcbe9b90a590e2070f51af2
+
+  commitlint:
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/pr-title.yml@b1c88fe53702a6ff1bcbe9b90a590e2070f51af2
