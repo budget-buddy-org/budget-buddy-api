@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - '.java-version'
       - 'build.gradle*'
       - 'settings.gradle*'
       - 'gradle/**'
@@ -20,4 +19,4 @@ permissions:
 
 jobs:
   dependency-submission:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-dependency-submission.yml@355bb72a8105c2e65319d5fc75db2243d93e68d3
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-dependency-submission.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa

@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths: &build-paths
       - 'src/**'
-      - '.java-version'
       - 'build.gradle*'
       - 'settings.gradle*'
       - 'gradle/**'
@@ -30,7 +29,7 @@ permissions:
 
 jobs:
   ci:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@355bb72a8105c2e65319d5fc75db2243d93e68d3
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa
     permissions:
       contents: read
       packages: read
@@ -39,7 +38,7 @@ jobs:
   release:
     needs: ci
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.dry-run-release)
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@355bb72a8105c2e65319d5fc75db2243d93e68d3
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa
     with:
       profile: application
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}

@@ -22,7 +22,7 @@ jobs:
       packages: write
       security-events: write
       id-token: write
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/build-image.yml@355bb72a8105c2e65319d5fc75db2243d93e68d3
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/build-image.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa
     with:
       builder: gradle
       ref: ${{ inputs.ref }}
