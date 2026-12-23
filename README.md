@@ -126,6 +126,10 @@ Formatting is also checked automatically by `./gradlew check` and `./gradlew bui
 ./gradlew bootBuildImage --imageName=ghcr.io/your-username/budget-buddy-api:latest
 ```
 
+### Releases
+
+The shared `application` profile creates GitHub releases from commits on `main`. The release tag sets the production image version. Run CI manually with `dry-run-release` enabled to preview the next release.
+
 ## Tests
 
 ```bash
