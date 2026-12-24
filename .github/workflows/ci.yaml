@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   ci:
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/gradle-ci.yml@5ca19cbadfabea2edb721c6328ce82cd6b044198
     permissions:
       contents: read
       packages: read
@@ -38,7 +38,7 @@ jobs:
   release:
     needs: ci
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.dry-run-release)
-    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@5c5fe19fbe428e7382472d5468305e049d4fbbfa
+    uses: budget-buddy-org/budget-buddy-workflows/.github/workflows/release.yml@5ca19cbadfabea2edb721c6328ce82cd6b044198
     with:
       profile: application
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
