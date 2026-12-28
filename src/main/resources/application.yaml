@@ -19,14 +19,13 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState, db
+
 logging:
   pattern:
     correlation: "[%X{requestId:-}] [%X{userId:-}] "
-
-security:
-  cors:
-    allowed-origin-patterns: [ ]
-    allowed-methods: [ GET, POST, PUT, DELETE, OPTIONS ]
-    allowed-headers: [ "*" ]
-    allow-credentials: true
-    max-age: 3600

@@ -13,26 +13,6 @@ spring:
           audiences:
             - budget-buddy-api
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: "*"
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      group:
-        liveness:
-          include: livenessState
-        readiness:
-          include: readinessState, db
-
-security:
-  cors:
-    allowed-origin-patterns:
-      - http://localhost:[*]
-
 logging:
   level:
     root: INFO

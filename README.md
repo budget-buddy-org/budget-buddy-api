@@ -143,9 +143,14 @@ The shared `application` profile creates GitHub releases from commits on `main`.
 
 ## Health Check
 
-```
-GET /actuator/health
-```
+Only Actuator health is exposed over HTTP. Anonymous requests return status without
+component details. The production reverse proxy makes only the aggregate check public.
+
+| GET path | Purpose |
+| --- | --- |
+| `/actuator/health` | Aggregate health for the web app and monitoring |
+| `/actuator/health/liveness` | Application liveness, independent of PostgreSQL |
+| `/actuator/health/readiness` | Readiness to accept traffic, including PostgreSQL connectivity |
 
 ### Update behavior
 

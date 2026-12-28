@@ -200,8 +200,7 @@ to override it. Refresh `gradle.lockfile` before implementing the regenerated in
 
 ### Configuration Properties
 
-Bind external config with a `@Validated @ConfigurationProperties` **record** (constructor binding), e.g.
-`CorsProperties`.
+Bind external config with a `@Validated @ConfigurationProperties` **record** (constructor binding).
 Profiles: `application.yaml` (shared) + `application-{dev,prod,test}.yaml`. Secrets/issuer come from env vars.
 
 ### Null-Safety (JSpecify)
