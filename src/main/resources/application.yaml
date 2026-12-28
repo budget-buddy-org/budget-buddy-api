@@ -19,6 +19,13 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState, db
+
 logging:
   pattern:
     correlation: "[%X{requestId:-}] [%X{userId:-}] "

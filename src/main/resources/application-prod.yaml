@@ -15,22 +15,6 @@ spring:
 server:
   forward-headers-strategy: framework
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
-      probes:
-        enabled: true
-      group:
-        liveness:
-          include: livenessState
-        readiness:
-          include: readinessState, db
-
 springdoc:
   api-docs:
     enabled: false

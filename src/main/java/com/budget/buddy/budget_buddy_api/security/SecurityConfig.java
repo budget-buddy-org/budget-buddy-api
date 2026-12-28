@@ -4,6 +4,8 @@ import com.budget.buddy.budget_buddy_api.base.config.CacheConfig;
 import com.budget.buddy.budget_buddy_api.security.oidc.OidcUserProvisioningFilter;
 import com.budget.buddy.budget_buddy_api.user.UserService;
 import java.util.Objects;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
@@ -25,8 +27,7 @@ public class SecurityConfig {
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http, UserService userService) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(
-                    "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")
+            auth.requestMatchers(EndpointRequest.to(HealthEndpoint.class))
                 .permitAll()
                 .anyRequest()
                 .authenticated())
@@ -35,7 +36,7 @@ public class SecurityConfig {
             new OidcUserProvisioningFilter(userService), BearerTokenAuthenticationFilter.class)
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**", "/actuator/**"));
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"));
 
     return http.build();
   }
