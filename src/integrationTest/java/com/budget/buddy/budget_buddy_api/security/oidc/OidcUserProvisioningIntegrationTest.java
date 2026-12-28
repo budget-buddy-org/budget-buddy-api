@@ -1,9 +1,11 @@
 package com.budget.buddy.budget_buddy_api.security.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
 import com.budget.buddy.budget_buddy_api.user.UserEntity;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -96,10 +98,26 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var issuer2 = "https://issuer-two.example.com";
 
     // Request from issuer 1
-    mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer1)).exchange();
+    mvc.get()
+        .uri("/v1/categories")
+        .with(
+            jwt()
+                .jwt(j ->
+                    j.subject(sharedSubject)
+                        .audience(Collections.singleton("budget-buddy-api"))
+                        .issuer(issuer1)))
+        .exchange();
 
     // Request from issuer 2 (same subject, different issuer)
-    mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer2)).exchange();
+    mvc.get()
+        .uri("/v1/categories")
+        .with(
+            jwt()
+                .jwt(j ->
+                    j.subject(sharedSubject)
+                        .audience(Collections.singleton("budget-buddy-api"))
+                        .issuer(issuer2)))
+        .exchange();
 
     // Should have two distinct user records
     var users = findAllByOidcSubject(sharedSubject);
@@ -114,7 +132,12 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var oidcSubject = "test-sub-" + UUID.randomUUID();
     var issuer = "https://consistent-issuer.example.com";
 
-    var jwtPost = jwtForUser(oidcSubject, issuer);
+    var jwtPost =
+        jwt()
+            .jwt(j ->
+                j.subject(oidcSubject)
+                    .audience(Collections.singleton("budget-buddy-api"))
+                    .issuer(issuer));
 
     mvc.get().uri("/v1/categories").with(jwtPost).exchange();
     var firstUser = findAllByOidcSubject(oidcSubject);

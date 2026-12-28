@@ -11,6 +11,4 @@ spring:
             - budget-buddy-api
 
 security:
-  clients:
-    full-access: web
-    read-only: reader
+  allowed-client-ids: web,partner
