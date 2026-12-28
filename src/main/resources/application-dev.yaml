@@ -28,11 +28,6 @@ management:
         readiness:
           include: readinessState, db
 
-security:
-  cors:
-    allowed-origin-patterns:
-      - http://localhost:[*]
-
 logging:
   level:
     root: INFO

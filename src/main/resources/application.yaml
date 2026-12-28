@@ -22,11 +22,3 @@ server:
 logging:
   pattern:
     correlation: "[%X{requestId:-}] [%X{userId:-}] "
-
-security:
-  cors:
-    allowed-origin-patterns: [ ]
-    allowed-methods: [ GET, POST, PUT, DELETE, OPTIONS ]
-    allowed-headers: [ "*" ]
-    allow-credentials: true
-    max-age: 3600

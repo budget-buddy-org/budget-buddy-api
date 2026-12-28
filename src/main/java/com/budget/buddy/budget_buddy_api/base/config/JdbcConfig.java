@@ -21,7 +21,7 @@ import org.springframework.data.jdbc.core.convert.JdbcCustomConversions;
 import org.springframework.data.jdbc.core.mapping.JdbcValue;
 import org.springframework.data.jdbc.repository.config.EnableJdbcAuditing;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
 @EnableJdbcAuditing
 public class JdbcConfig {
 

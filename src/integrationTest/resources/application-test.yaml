@@ -9,8 +9,3 @@ spring:
           issuer-uri: https://test-issuer.example.com
           audiences:
             - budget-buddy-api
-
-security:
-  cors:
-    allowed-origin-patterns:
-      - "http://localhost:[*]"
