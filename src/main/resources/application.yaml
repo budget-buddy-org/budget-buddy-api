@@ -29,3 +29,6 @@ management:
 logging:
   pattern:
     correlation: "[%X{requestId:-}] [%X{userId:-}] "
+
+security:
+  allowed-client-ids: ${OIDC_ALLOWED_CLIENT_IDS:}
