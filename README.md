@@ -34,6 +34,7 @@ cd budget-buddy-api
 # Set OIDC configuration (required for JWT validation)
 export OIDC_ISSUER_URI=https://<your-auth-server-host>
 export OIDC_AUDIENCES=https://<your-oidc-audiences>
+export OIDC_FULL_ACCESS_CLIENT_IDS=<your-local-web-client-id>
 
 # Run with dev profile
 ./gradlew bootRun --args='--spring.profiles.active=dev'
@@ -64,6 +65,8 @@ docker compose logs -f app
 | `DB_USER`                | PostgreSQL username                                                    |
 | `DB_PASSWORD`            | PostgreSQL password                                                    |
 | `OIDC_ISSUER_URI`        | OIDC issuer URI for JWT validation (e.g. `https://<auth-server-host>`) |
+| `OIDC_FULL_ACCESS_CLIENT_IDS` | Required comma-separated OAuth client IDs for full user access |
+| `OIDC_READ_ONLY_CLIENT_IDS` | Optional comma-separated OAuth client IDs for financial reads |
 | `OIDC_AUDIENCES`         | Expected JWT audience(s) (e.g. `https://<your-oidc-audiences>`)        |
 
 ## API
@@ -73,6 +76,7 @@ docker compose logs -f app
 Authentication is handled by an external OIDC provider. The API is a stateless resource server that validates JWTs using the JWKS endpoint discovered from `OIDC_ISSUER_URI`.
 
 - **Issuer & audience validation** — JWTs are verified against the configured issuer and must contain an expected audience (`OIDC_AUDIENCES`).
+- **Client permissions** — The signed access token's `client_id` must match one configured client. Read-only clients can use the seven category and transaction GET routes, including summaries. All writes and user settings require a full-access client. Both groups retain the same user ownership checks. Unknown or missing clients receive 403 on protected routes. An empty full-access list or overlapping lists prevent startup.
 - **Multi-issuer support** — The same `sub` claim from different issuers is treated as separate users (composite unique constraint on `oidc_subject + oidc_issuer`).
 - **JIT provisioning** — On first authenticated request, a local user is automatically created by mapping the JWT `sub` and `iss` claims to a local user record.
 

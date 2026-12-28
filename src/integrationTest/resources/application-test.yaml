@@ -9,3 +9,8 @@ spring:
           issuer-uri: https://test-issuer.example.com
           audiences:
             - budget-buddy-api
+
+security:
+  clients:
+    full-access: web
+    read-only: reader

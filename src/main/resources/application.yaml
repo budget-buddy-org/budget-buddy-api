@@ -29,3 +29,8 @@ management:
 logging:
   pattern:
     correlation: "[%X{requestId:-}] [%X{userId:-}] "
+
+security:
+  clients:
+    full-access: ${OIDC_FULL_ACCESS_CLIENT_IDS:}
+    read-only: ${OIDC_READ_ONLY_CLIENT_IDS:}

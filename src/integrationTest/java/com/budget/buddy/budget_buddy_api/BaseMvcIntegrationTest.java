@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -40,10 +41,16 @@ public abstract class BaseMvcIntegrationTest extends BaseIntegrationTest {
   private static final String TEST_AUDIENCE = "budget-buddy-api";
 
   protected static RequestPostProcessor jwtForUser(String oidcSubject) {
+    return jwtForUser(oidcSubject, TEST_ISSUER);
+  }
+
+  protected static RequestPostProcessor jwtForUser(String oidcSubject, String issuer) {
     return jwt()
+        .authorities(AuthorityUtils.createAuthorityList("full_access", "read_finances"))
         .jwt(j ->
             j.subject(oidcSubject)
                 .audience(Collections.singleton(TEST_AUDIENCE))
-                .issuer(TEST_ISSUER));
+                .claim("client_id", "web")
+                .issuer(issuer));
   }
 }
