@@ -1,0 +1,12 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          audiences: ${OIDC_AUDIENCES},${security.mcp.audience}
+
+security:
+  mcp:
+    audience: ${MCP_OIDC_AUDIENCE:}
+    caller-client-id: ${MCP_CALLER_CLIENT_ID:}
+    exchange-client-id: ${MCP_EXCHANGE_CLIENT_ID:}

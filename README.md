@@ -76,11 +76,33 @@ Authentication is handled by an external OIDC provider. The API is a stateless r
 - **Multi-issuer support** — The same `sub` claim from different issuers is treated as separate users (composite unique constraint on `oidc_subject + oidc_issuer`).
 - **JIT provisioning** — On first authenticated request, a local user is automatically created by mapping the JWT `sub` and `iss` claims to a local user record.
 
+### Delegated MCP reads
+
+The optional `mcp-read` Spring profile enables delegated reads. Keep
+`OIDC_AUDIENCES` limited to regular API audiences. Configure these additional
+values before enabling the profile.
+
+| Variable | Value |
+|---|---|
+| `MCP_OIDC_AUDIENCE` | Existing ZITADEL MCP project ID, separate from the API and Web App projects |
+| `MCP_CALLER_CLIENT_ID` | ChatGPT's public client ID in the MCP project |
+| `MCP_EXCHANGE_CLIENT_ID` | Confidential token exchange client ID in the same MCP project |
+
+The API rejects direct tokens from the configured ChatGPT client. The exchange
+client must present a signed, expiring JWT with the MCP project as its only
+audience and a user subject. Other clients presenting that audience are rejected,
+even if the token also contains the regular API audience. Web App tokens retain
+their existing API access when they include the API audience and omit the MCP
+audience. The exchange client can only use the seven category and transaction
+GET routes listed below. All writes and user account routes are denied to that
+client. Only the MCP server needs the exchange client's private key.
+
 ### Categories
 
 | Method   | Endpoint                      | Description                      |
 |----------|-------------------------------|----------------------------------|
 | `GET`    | `/v1/categories`              | List categories                  |
+| `GET`    | `/v1/categories/summary`       | Monthly spending by category     |
 | `POST`   | `/v1/categories`              | Create category                  |
 | `GET`    | `/v1/categories/{categoryId}` | Get category                     |
 | `PUT`    | `/v1/categories/{categoryId}` | Replace category (full update)   |
@@ -91,6 +113,8 @@ Authentication is handled by an external OIDC provider. The API is a stateless r
 | Method   | Endpoint                           | Description                         |
 |----------|------------------------------------|-------------------------------------|
 | `GET`    | `/v1/transactions`                 | List transactions (with filters)    |
+| `GET`    | `/v1/transactions/summary`          | Monthly income, expense and balance |
+| `GET`    | `/v1/transactions/summary/trend`    | Monthly totals over a range         |
 | `POST`   | `/v1/transactions`                 | Create transaction                  |
 | `GET`    | `/v1/transactions/{transactionId}` | Get transaction                     |
 | `PUT`    | `/v1/transactions/{transactionId}` | Replace transaction (full update)   |
