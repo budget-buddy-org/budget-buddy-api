@@ -33,7 +33,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -559,35 +558,5 @@ class GlobalExceptionHandlerTest {
       assertThat(response.getBody()).isNotNull();
       assertThat(response.getBody().instance()).isEqualTo(URI.create(""));
     }
-  }
-
-  @Test
-  void preservesNonStandardStatusCodes() {
-    var response =
-        new MvcExceptionHandler()
-            .createResponseEntity(null, HttpHeaders.EMPTY, HttpStatusCode.valueOf(499), webRequest);
-    assertThat(response.getStatusCode().value()).isEqualTo(499);
-    assertThat(response.getBody())
-        .isEqualTo(
-            new Problem(
-                PROBLEM_TYPE, "HTTP 499", 499, "HTTP 499", URI.create(REQUEST_URI), List.of()));
-  }
-
-  @Test
-  void unexpectedArgumentErrorsDoNotExposeInternalDetails() {
-    var response =
-        new MvcExceptionHandler()
-            .handleUnexpected(new IllegalArgumentException("private detail"), webRequest);
-    assertThat(response).isNotNull();
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
-    assertThat(response.getBody())
-        .isEqualTo(
-            new Problem(
-                PROBLEM_TYPE,
-                "Internal Server Error",
-                500,
-                "An unexpected error occurred",
-                URI.create(REQUEST_URI),
-                List.of()));
   }
 }

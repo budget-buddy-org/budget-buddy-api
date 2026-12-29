@@ -17,8 +17,12 @@ class CurrencyMapperTest {
   @Nested
   class ToCurrency {
     @Test
-    void rejectsUnknownCurrency() {
-      assertThatThrownBy(() -> mapper.toCurrency("ZZZ"))
+    void should_ThrowValidationException_When_CurrencyCodeIsUnknown() {
+      // Given
+      var code = "ZZZ";
+
+      // When & Then
+      assertThatThrownBy(() -> mapper.toCurrency(code))
           .isInstanceOf(ValidationException.class)
           .hasMessage("Invalid currency code");
     }
