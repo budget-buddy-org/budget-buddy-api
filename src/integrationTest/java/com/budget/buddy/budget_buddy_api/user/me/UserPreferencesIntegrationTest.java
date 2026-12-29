@@ -3,6 +3,7 @@ package com.budget.buddy.budget_buddy_api.user.me;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
+import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
@@ -82,9 +83,8 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
       assertThat(result)
           .hasStatus(HttpStatus.BAD_REQUEST)
           .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-      assertThat(parseBody(result, Problem.class))
-          .returns(400, Problem::status)
-          .returns("Invalid currency code", Problem::detail);
+      assertThat(parseBody(result, Problem.class).errors())
+          .containsExactly(new FieldError("currency", "Invalid currency code"));
     }
 
     @Test

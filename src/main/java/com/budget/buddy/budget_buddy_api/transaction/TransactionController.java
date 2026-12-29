@@ -1,6 +1,7 @@
 package com.budget.buddy.budget_buddy_api.transaction;
 
 import com.budget.buddy.budget_buddy_api.base.crudl.base.BaseEntityController;
+import com.budget.buddy.budget_buddy_api.base.validation.CurrencyValidator;
 import com.budget.buddy.budget_buddy_contracts.generated.api.TransactionsApi;
 import com.budget.buddy.budget_buddy_contracts.generated.model.MonthlySummary;
 import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
@@ -17,6 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Transaction controller for CRUDL operations on transactions. */
@@ -40,6 +43,11 @@ public class TransactionController
     this.service = service;
     this.mapper = mapper;
     this.summaryService = summaryService;
+  }
+
+  @InitBinder
+  void initBinder(WebDataBinder binder) {
+    CurrencyValidator.register(binder, TransactionWrite.class, TransactionWrite::currency);
   }
 
   @Override

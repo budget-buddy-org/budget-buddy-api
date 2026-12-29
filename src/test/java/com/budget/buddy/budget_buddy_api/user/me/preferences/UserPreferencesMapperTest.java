@@ -2,7 +2,6 @@ package com.budget.buddy.budget_buddy_api.user.me.preferences;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.budget.buddy.budget_buddy_api.base.mapper.CurrencyMapperImpl;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -10,8 +9,7 @@ import org.springframework.data.domain.Page;
 @DisplayName("UserPreferencesMapper Unit Tests")
 class UserPreferencesMapperTest {
 
-  private final UserPreferencesMapper mapper =
-      new UserPreferencesMapperImpl(new CurrencyMapperImpl());
+  private final UserPreferencesMapper mapper = new UserPreferencesMapperImpl();
 
   @Test
   @DisplayName(
