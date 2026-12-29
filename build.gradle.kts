@@ -5,10 +5,11 @@ plugins {
 description = "API for Budget Buddy App"
 
 dependencies {
+  val contractsVersion = "9.0.0"
   val mapstructVersion = "1.6.3"
   val lombokMapstructBindingVersion = "0.2.0"
 
-  implementation("com.budget.buddy:budget-buddy-contracts:9.0.0")
+  implementation("com.budget.buddy:budget-buddy-contracts:$contractsVersion")
   implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
   implementation("org.springframework.boot:spring-boot-starter-cache")
   implementation("org.springframework.boot:spring-boot-starter-liquibase")
