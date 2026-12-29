@@ -1,7 +1,9 @@
 package com.budget.buddy.budget_buddy_api.base.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.budget.buddy.budget_buddy_api.base.exception.ValidationException;
 import java.util.Currency;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -14,6 +16,12 @@ class CurrencyMapperTest {
 
   @Nested
   class ToCurrency {
+    @Test
+    void rejectsUnknownCurrency() {
+      assertThatThrownBy(() -> mapper.toCurrency("ZZZ"))
+          .isInstanceOf(ValidationException.class)
+          .hasMessage("Invalid currency code");
+    }
 
     @Test
     void should_ReturnNull_When_CodeIsNull() {

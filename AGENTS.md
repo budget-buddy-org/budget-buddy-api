@@ -75,6 +75,8 @@ endpoint).
 
 ### Error Handling
 
+- Keep domain and field validation mappings in `GlobalExceptionHandler`. Let `MvcExceptionHandler` preserve Spring MVC statuses and headers before falling back to a safe 500. Translate expected input failures to `ValidationException` at the point of conversion.
+
 - **RFC 9457 (Problem Details)**: All error responses must follow the Problem Details for HTTP APIs specification.
 - **Standardized Titles**: When `type` is `about:blank`, the `title` SHOULD be the same as the HTTP status phrase (
   e.g., "Bad Request" for 400).

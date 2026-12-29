@@ -11,8 +11,10 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,6 +35,7 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
  * {@link Problem} responses.
  */
 @Slf4j
+@Order(0)
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -48,17 +51,19 @@ public class GlobalExceptionHandler {
 
   private static ResponseEntity<Problem> problemResponse(
       HttpStatus status, @Nullable String detail, WebRequest request, List<FieldError> errors) {
-    var problem =
-        new Problem(
-            PROBLEM_TYPE,
-            status.getReasonPhrase(),
-            status.value(),
-            detail,
-            URI.create(getRequestUri(request)),
-            errors);
     return ResponseEntity.status(status)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(problem);
+        .body(problem(status, status.getReasonPhrase(), detail, request, errors));
+  }
+
+  static Problem problem(
+      HttpStatusCode status,
+      String title,
+      @Nullable String detail,
+      WebRequest request,
+      List<FieldError> errors) {
+    return new Problem(
+        PROBLEM_TYPE, title, status.value(), detail, URI.create(getRequestUri(request)), errors);
   }
 
   private static String getRequestUri(WebRequest request) {
@@ -236,13 +241,6 @@ public class GlobalExceptionHandler {
     return problemResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
   }
 
-  @ExceptionHandler(IllegalArgumentException.class)
-  public ResponseEntity<Problem> handleIllegalArgument(
-      IllegalArgumentException ex, WebRequest request) {
-    log.debug("Illegal argument: {}", ex.getMessage());
-    return problemResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
-  }
-
   /**
    * Handles malformed date/time query or path parameters (e.g. {@code month=invalid}). These are
    * user-input errors and must surface as 400, not 500.
@@ -257,20 +255,6 @@ public class GlobalExceptionHandler {
     log.debug("Date/time parse failed: {}", ex.getMessage());
     return problemResponse(
         HttpStatus.BAD_REQUEST, "Invalid date or time value: " + ex.getParsedString(), request);
-  }
-
-  /**
-   * Handles all other unhandled exceptions.
-   *
-   * @param ex the exception
-   * @param request the current web request
-   * @return a {@link ResponseEntity} containing a {@link Problem} detail
-   */
-  @ExceptionHandler(Exception.class)
-  public ResponseEntity<Problem> handleGeneric(Exception ex, WebRequest request) {
-    log.error("Unhandled exception: {}", ex.getMessage(), ex);
-    return problemResponse(
-        HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request);
   }
 
   /**

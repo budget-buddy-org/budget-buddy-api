@@ -1,6 +1,7 @@
 package com.budget.buddy.budget_buddy_api.base.mapper;
 
 import com.budget.buddy.budget_buddy_api.base.config.MapstructConfig;
+import com.budget.buddy.budget_buddy_api.base.exception.ValidationException;
 import java.util.Currency;
 import org.jspecify.annotations.Nullable;
 import org.mapstruct.Mapper;
@@ -13,7 +14,11 @@ public interface CurrencyMapper {
       return null;
     }
 
-    return Currency.getInstance(code);
+    try {
+      return Currency.getInstance(code);
+    } catch (IllegalArgumentException _) {
+      throw new ValidationException("Invalid currency code");
+    }
   }
 
   default @Nullable String toCurrencyCode(@Nullable Currency currency) {
