@@ -13,6 +13,7 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -28,9 +29,9 @@ import tools.jackson.core.type.TypeReference;
 
 class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
 
-  private static final String EUR = "EUR";
-  private static final String USD = "USD";
-  private static final String GBP = "GBP";
+  private static final Currency EUR = Currency.getInstance("EUR");
+  private static final Currency USD = Currency.getInstance("USD");
+  private static final Currency GBP = Currency.getInstance("GBP");
   private static final String MARCH = "2026-03";
 
   private String userId;
@@ -60,7 +61,7 @@ class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
       UUID categoryId,
       long amount,
       TransactionType type,
-      String currency,
+      Currency currency,
       LocalDate date) {
     var body = new TransactionWrite(categoryId, amount, type, currency, date, null);
     mvc.post()
@@ -227,6 +228,7 @@ class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
       return Stream.of(
           Named.of("Invalid month format", "/v1/transactions/summary?month=2026-13&currency=EUR"),
           Named.of("Currency too long", "/v1/transactions/summary?month=2026-03&currency=EURO"),
+          Named.of("Unknown currency", "/v1/transactions/summary?month=2026-03&currency=ZZZ"),
           Named.of("Missing month", "/v1/transactions/summary?currency=EUR"),
           Named.of("Missing currency", "/v1/transactions/summary?month=2026-03"));
     }

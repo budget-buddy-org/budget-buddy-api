@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Currency;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -39,7 +40,7 @@ class UserPreferencesDefaultsProviderTest {
       var result = provider.get();
 
       assertThat(result.language()).isEqualTo(expectedLanguage);
-      assertThat(result.currency()).isEqualTo(expectedCurrency);
+      assertThat(result.currency()).isEqualTo(Currency.getInstance(expectedCurrency));
       assertThat(result.timezone()).isEqualTo("UTC");
     }
   }

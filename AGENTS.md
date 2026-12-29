@@ -126,7 +126,7 @@ endpoint).
 - **Problem Details Extension**: Use Spring’s `ProblemDetail` with `setProperty("errors", errors)` for nonempty lists
   of generated `FieldError` records. Check the serialized response against the generated `Problem` in MVC tests.
 - **Validation Handling**:
-    - Validate currency codes on transaction and preference write DTOs before MapStruct converts them. Use the generated constraints for format and `CurrencyValidator` for JDK currency recognition.
+    - Use the generated `java.util.Currency` fields and parameters. Jackson and Spring MVC convert ISO codes before mapping.
     - Bean Validation failures on request bodies/params surface as `MethodArgumentNotValidException` /
       `ConstraintViolationException` → field-level `errors[]`. Prefer `ex.getBindingResult().getFieldErrors()` and
       `ex.getConstraintViolations()` respectively.

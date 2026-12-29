@@ -1,6 +1,7 @@
 package com.budget.buddy.budget_buddy_api.category;
 
 import java.time.LocalDate;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,14 +36,14 @@ public class CategorySummaryRepository {
   }
 
   public List<CategorySummaryRow> getSummary(
-      UUID ownerId, LocalDate monthStart, LocalDate monthEnd, String currency) {
+      UUID ownerId, LocalDate monthStart, LocalDate monthEnd, Currency currency) {
 
     return jdbcClient
         .sql(SUMMARY_SQL)
         .param("ownerId", ownerId)
         .param("monthStart", monthStart)
         .param("monthEnd", monthEnd)
-        .param("currency", currency)
+        .param("currency", currency.getCurrencyCode())
         .query((rs, _) ->
             new CategorySummaryRow(
                 rs.getObject("category_id", UUID.class),

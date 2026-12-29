@@ -13,6 +13,8 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Currency;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -21,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
 class TransactionIntegrationTest extends BaseMvcIntegrationTest {
+  private static final Currency EUR = Currency.getInstance("EUR");
 
   private String userId;
   private String otherUserId;
@@ -53,7 +56,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
       String ownerId, UUID categoryId, String description, long amount, LocalDate date)
       throws Exception {
     var body =
-        new TransactionWrite(categoryId, amount, TransactionType.EXPENSE, "EUR", date, description);
+        new TransactionWrite(categoryId, amount, TransactionType.EXPENSE, EUR, date, description);
 
     var result =
         mvc.post()
@@ -82,8 +85,17 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
     void should_Return400_When_CurrencyCodeIsUnknown() throws Exception {
       // Given
       var body =
-          new TransactionWrite(
-              userCategoryId, 500L, TransactionType.INCOME, "ZZZ", LocalDate.of(2026, 3, 1), null);
+          Map.of(
+              "categoryId",
+              userCategoryId,
+              "amount",
+              500L,
+              "type",
+              "INCOME",
+              "currency",
+              "ZZZ",
+              "date",
+              "2026-03-01");
 
       // When
       var result =
@@ -99,7 +111,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
           .hasStatus(HttpStatus.BAD_REQUEST)
           .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
       assertThat(parseBody(result, Problem.class).errors())
-          .containsExactly(new FieldError("currency", "Invalid currency code"));
+          .containsExactly(new FieldError("currency", "invalid value"));
     }
 
     @Test
@@ -108,7 +120,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
 
       assertThat(transaction.id()).isNotNull();
       assertThat(transaction.amount()).isEqualTo(1000);
-      assertThat(transaction.currency()).isEqualTo("EUR");
+      assertThat(transaction.currency()).isEqualTo(EUR);
       assertThat(transaction.type()).isEqualTo(TransactionType.EXPENSE);
     }
 
@@ -125,7 +137,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           userCategoryId,
                           500L,
                           TransactionType.INCOME,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -146,7 +158,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           otherUserCategoryId,
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -167,7 +179,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           UUID.randomUUID(),
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -187,7 +199,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           userCategoryId,
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -250,8 +262,17 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
       // Given
       var created = createTransaction(userId, userCategoryId);
       var body =
-          new TransactionWrite(
-              userCategoryId, 500L, TransactionType.INCOME, "ZZZ", LocalDate.of(2026, 3, 1), null);
+          Map.of(
+              "categoryId",
+              userCategoryId,
+              "amount",
+              500L,
+              "type",
+              "INCOME",
+              "currency",
+              "ZZZ",
+              "date",
+              "2026-03-01");
       var path = "/v1/transactions/" + created.id();
 
       // When
@@ -266,9 +287,9 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
       // Then
       assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
       assertThat(parseBody(result, Problem.class).errors())
-          .containsExactly(new FieldError("currency", "Invalid currency code"));
+          .containsExactly(new FieldError("currency", "invalid value"));
       var stored = mvc.get().uri(path).with(jwtForUser(userId)).exchange();
-      assertThat(parseBody(stored, Transaction.class).currency()).isEqualTo("EUR");
+      assertThat(parseBody(stored, Transaction.class).currency()).isEqualTo(EUR);
     }
 
     @Test
@@ -280,7 +301,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
               userCategoryId,
               5000L,
               TransactionType.INCOME,
-              "USD",
+              Currency.getInstance("USD"),
               LocalDate.of(2026, Month.JUNE, 1),
               null);
 
@@ -297,7 +318,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
       assertThat(updated)
           .returns(created.id(), Transaction::id)
           .returns(5000L, Transaction::amount)
-          .returns("USD", Transaction::currency)
+          .returns(Currency.getInstance("USD"), Transaction::currency)
           .returns(TransactionType.INCOME, Transaction::type);
       assertThat(updated.description())
           .as("Description should be cleared when not provided in PUT body")
@@ -319,7 +340,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           otherUserCategoryId,
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -342,7 +363,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           userCategoryId,
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -364,7 +385,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                           userCategoryId,
                           1000L,
                           TransactionType.EXPENSE,
-                          "EUR",
+                          EUR,
                           LocalDate.of(2026, Month.MARCH, 1),
                           null)))
               .exchange();
@@ -465,7 +486,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                       userCategoryId,
                       100L,
                       TransactionType.EXPENSE,
-                      "EUR",
+                      EUR,
                       LocalDate.of(2026, Month.JANUARY, 1),
                       null)))
           .exchange();
@@ -480,7 +501,7 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
                       userCategoryId,
                       200L,
                       TransactionType.EXPENSE,
-                      "EUR",
+                      EUR,
                       LocalDate.of(2026, Month.JUNE, 1),
                       null)))
           .exchange();

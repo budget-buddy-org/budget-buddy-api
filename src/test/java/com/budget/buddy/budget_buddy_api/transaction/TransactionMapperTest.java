@@ -39,7 +39,7 @@ class TransactionMapperTest {
       var categoryId = UUID.randomUUID();
       var create =
           new TransactionWrite(
-              categoryId, 1000L, TransactionType.EXPENSE, "EUR", FIXED_DATE, "Test transaction");
+              categoryId, 1000L, TransactionType.EXPENSE, EUR, FIXED_DATE, "Test transaction");
 
       // When
       var entity = transactionMapper.toEntity(create);
@@ -61,7 +61,7 @@ class TransactionMapperTest {
       // Given
       var create =
           new TransactionWrite(
-              UUID.randomUUID(), 1000L, TransactionType.EXPENSE, "EUR", FIXED_DATE, null);
+              UUID.randomUUID(), 1000L, TransactionType.EXPENSE, EUR, FIXED_DATE, null);
 
       // When
       var entity = transactionMapper.toEntity(create);
@@ -104,7 +104,7 @@ class TransactionMapperTest {
           .returns(categoryId, Transaction::categoryId)
           .returns(500L, Transaction::amount)
           .returns("INCOME", m -> m.type().getValue())
-          .returns("USD", Transaction::currency)
+          .returns(USD, Transaction::currency)
           .returns(FIXED_DATE, Transaction::date)
           .returns("Income description", Transaction::description);
     }
@@ -181,7 +181,7 @@ class TransactionMapperTest {
 
       var update =
           new TransactionWrite(
-              UUID.randomUUID(), 200L, TransactionType.INCOME, "USD", FIXED_DATE, null);
+              UUID.randomUUID(), 200L, TransactionType.INCOME, USD, FIXED_DATE, null);
 
       // When
       transactionMapper.updateEntity(update, entity);

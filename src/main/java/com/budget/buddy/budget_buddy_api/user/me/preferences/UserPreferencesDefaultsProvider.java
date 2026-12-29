@@ -32,10 +32,7 @@ public class UserPreferencesDefaultsProvider {
 
   private UserPreferences fromLocale(Locale locale) {
     var language = locale.getLanguage();
-    var currency =
-        resolveCurrency(locale)
-            .map(Currency::getCurrencyCode)
-            .orElse(DEFAULT_CURRENCY.getCurrencyCode());
+    var currency = resolveCurrency(locale).orElse(DEFAULT_CURRENCY);
     return new UserPreferences(language, currency, DEFAULT_TIMEZONE);
   }
 
