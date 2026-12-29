@@ -3,6 +3,7 @@ package com.budget.buddy.budget_buddy_api.base;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
+import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
 import java.net.URI;
 import org.junit.jupiter.api.Nested;
@@ -17,16 +18,19 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 class MvcErrorIntegrationTest extends BaseMvcIntegrationTest {
   private static final String CATEGORIES = "/v1/categories";
 
-  private void assertProblem(MvcTestResult result, HttpStatus status, String path)
+  private Problem assertProblem(MvcTestResult result, HttpStatus status, String path)
       throws Exception {
     assertThat(result).hasStatus(status).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-    assertThat(parseBody(result, Problem.class))
+    var problem = parseBody(result, Problem.class);
+    assertThat(problem)
         .as("MVC errors expose the request path and standard reason without rejected input")
         .returns(URI.create("about:blank"), Problem::type)
         .returns(status.value(), Problem::status)
         .returns(status.getReasonPhrase(), Problem::title)
-        .returns(status.getReasonPhrase(), Problem::detail)
         .returns(URI.create(path), Problem::instance);
+    assertThat(problem.detail()).isNotBlank();
+    assertThat(result).bodyJson().doesNotHavePath("$.errors");
+    return problem;
   }
 
   @Nested
@@ -41,7 +45,10 @@ class MvcErrorIntegrationTest extends BaseMvcIntegrationTest {
       var result = mvc.get().uri(uri).with(user).exchange();
 
       // Then
-      assertProblem(result, HttpStatus.BAD_REQUEST, uri.getPath());
+      var problem = assertProblem(result, HttpStatus.BAD_REQUEST, uri.getPath());
+      assertThat(problem.detail())
+          .as("Rejected parameter values stay private")
+          .doesNotContain("invalid");
     }
   }
 
@@ -81,6 +88,52 @@ class MvcErrorIntegrationTest extends BaseMvcIntegrationTest {
 
       // Then
       assertProblem(result, HttpStatus.UNSUPPORTED_MEDIA_TYPE, CATEGORIES);
+    }
+  }
+
+  @Nested
+  class RequestBody {
+    @Test
+    void should_ReturnFieldErrors_When_JsonContainsUnknownProperty() throws Exception {
+      // Given
+      var user = jwtForUser(createTestUser());
+      var body =
+          """
+          {"name":"Travel","extra":true}
+          """;
+
+      // When
+      var result =
+          mvc.post()
+              .uri(CATEGORIES)
+              .with(user)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(body)
+              .exchange();
+
+      // Then
+      assertThat(result)
+          .hasStatus(HttpStatus.BAD_REQUEST)
+          .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+      var problem = parseBody(result, Problem.class);
+      assertThat(problem.errors()).containsExactly(new FieldError("extra", "unknown field"));
+      assertThat(problem.instance()).isEqualTo(URI.create(CATEGORIES));
+    }
+  }
+
+  @Nested
+  class MissingResource {
+    @Test
+    void should_Return404_When_PathIsUnknown() throws Exception {
+      // Given
+      var path = "/v1/unknown-resource";
+      var user = jwtForUser(createTestUser());
+
+      // When
+      var result = mvc.get().uri(path).with(user).exchange();
+
+      // Then
+      assertProblem(result, HttpStatus.NOT_FOUND, path);
     }
   }
 }
