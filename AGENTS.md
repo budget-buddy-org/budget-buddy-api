@@ -207,6 +207,8 @@ to override it. Refresh `gradle.lockfile` before implementing the regenerated in
 
 Bind external config with a `@Validated @ConfigurationProperties` **record** (constructor binding).
 Profiles: `application.yaml` (shared) + `application-{dev,prod,test}.yaml`. Secrets/issuer come from env vars.
+Use Boot defaults for the port, Liquibase activation and root logging. Production uses
+`server.request.header.forwarded.strategy` behind the trusted reverse proxy.
 
 ### Null-Safety (JSpecify)
 

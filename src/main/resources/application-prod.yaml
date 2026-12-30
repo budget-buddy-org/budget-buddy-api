@@ -13,15 +13,12 @@ spring:
       max-lifetime: 1200000
 
 server:
-  forward-headers-strategy: framework
-
-springdoc:
-  api-docs:
-    enabled: false
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 logging:
   structured:
     format:
       console: ecs
-  level:
-    root: INFO
