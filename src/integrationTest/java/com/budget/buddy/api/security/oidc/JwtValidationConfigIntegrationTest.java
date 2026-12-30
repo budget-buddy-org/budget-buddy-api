@@ -22,10 +22,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder.JwkSetUriJwtDeco
 /**
  * Verifies that JWT validation properties are correctly loaded.
  *
- * <p>Note: MockMvc's {@code jwt()} post-processor bypasses the real {@code JwtDecoder}, so
- * audience/issuer rejection cannot be tested at the HTTP level with mock JWTs. These tests verify
- * the configuration is present so that Spring Boot's auto-configured audience validator is active
- * at runtime.
+ * <p>HTTP-level signature, issuer, audience, client, and subject rejection are exercised with
+ * signed bearer tokens in {@link OidcUserProvisioningIntegrationTest}.
  */
 @DisplayName("JWT Validation Configuration Tests")
 class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {

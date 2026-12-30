@@ -2,9 +2,9 @@ package com.budget.buddy.api.security.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 @DisplayName("OidcOwnerIdProvider Unit Tests")
 class OidcOwnerIdProviderTest {
@@ -29,11 +31,19 @@ class OidcOwnerIdProviderTest {
   class Get {
 
     @Test
-    void should_ReturnLocalUserId_When_LocalUserAuthenticationIsPresent() {
+    void should_ReturnLocalUserId_When_LocalUserPrincipalIsPresent() {
       // Given
       var userId = UUID.randomUUID();
-      var auth = mock(LocalUserAuthentication.class);
-      when(auth.getLocalUserId()).thenReturn(userId);
+      var jwt =
+          Jwt.withTokenValue("test-token")
+              .header("alg", "RS256")
+              .subject("test-subject")
+              .issuer("https://issuer.example.com")
+              .issuedAt(Instant.parse("2026-06-13T10:00:00Z"))
+              .expiresAt(Instant.parse("2026-06-13T10:05:00Z"))
+              .build();
+      var principal = new LocalUserPrincipal(userId, jwt.getSubject(), jwt.getClaims());
+      var auth = new JwtAuthenticationToken(jwt, principal, List.of());
       SecurityContextHolder.getContext().setAuthentication(auth);
 
       // When

@@ -8,8 +8,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.stereotype.Component;
 
 /**
- * Resolves the local user UUID from the {@link LocalUserAuthentication} placed on the {@link
- * SecurityContextHolder} by {@link OidcUserProvisioningFilter}.
+ * Resolves the local user UUID from the {@link LocalUserPrincipal} held by the {@link
+ * SecurityContextHolder}.
  *
  * <p>Reading from the security context (instead of a request attribute) keeps this provider usable
  * from any thread that propagates the security context — e.g. {@code @Async} or scheduled tasks.
@@ -20,8 +20,9 @@ public class OidcOwnerIdProvider implements OwnerIdProvider<UUID> {
   @Override
   public UUID get() throws AuthenticationException {
     var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication instanceof LocalUserAuthentication local) {
-      return local.getLocalUserId();
+    if (authentication != null
+        && authentication.getPrincipal() instanceof LocalUserPrincipal local) {
+      return local.localUserId();
     }
     throw new InvalidBearerTokenException("Current user is not authenticated.");
   }

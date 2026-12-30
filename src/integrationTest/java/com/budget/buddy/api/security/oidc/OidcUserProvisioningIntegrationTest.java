@@ -4,18 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
 import com.budget.buddy.api.user.UserEntity;
 import com.budget.buddy.api.user.UserRepository;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +46,7 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var result = mvc.get().uri("/v1/categories").with(jwtForUser(oidcSubject)).exchange();
 
     assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
+    assertThat(result.getResponse().getCookie("JSESSIONID")).isNull();
 
     // User should now exist in the database
     var user = findByOidcSubject(oidcSubject);
@@ -121,29 +128,16 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var issuer2 = "https://issuer-two.example.com";
 
     // Request from issuer 1
-    mvc.get()
-        .uri("/v1/categories")
-        .with(
-            jwt()
-                .jwt(j ->
-                    j.subject(sharedSubject)
-                        .audience(Collections.singleton("budget-buddy-api"))
-                        .issuer(issuer1)))
-        .exchange();
+    var first = mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer1)).exchange();
 
     // Request from issuer 2 (same subject, different issuer)
-    mvc.get()
-        .uri("/v1/categories")
-        .with(
-            jwt()
-                .jwt(j ->
-                    j.subject(sharedSubject)
-                        .audience(Collections.singleton("budget-buddy-api"))
-                        .issuer(issuer2)))
-        .exchange();
+    var second =
+        mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer2)).exchange();
 
     // Should have two distinct user records
     var users = findAllByOidcSubject(sharedSubject);
+    assertThat(first).hasStatus(HttpStatus.OK);
+    assertThat(second).hasStatus(HttpStatus.OK);
     assertThat(users).hasSize(2);
     assertThat(users.get(0).getOidcIssuer()).isNotEqualTo(users.get(1).getOidcIssuer());
     assertThat(users.get(0).getId()).isNotEqualTo(users.get(1).getId());
@@ -155,12 +149,7 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var oidcSubject = "test-sub-" + UUID.randomUUID();
     var issuer = "https://consistent-issuer.example.com";
 
-    var jwtPost =
-        jwt()
-            .jwt(j ->
-                j.subject(oidcSubject)
-                    .audience(Collections.singleton("budget-buddy-api"))
-                    .issuer(issuer));
+    var jwtPost = jwtForUser(oidcSubject, issuer);
 
     mvc.get().uri("/v1/categories").with(jwtPost).exchange();
     var firstUser = findAllByOidcSubject(oidcSubject);
@@ -170,6 +159,87 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var secondLookup = findAllByOidcSubject(oidcSubject);
     assertThat(secondLookup).hasSize(1);
     assertThat(secondLookup.getFirst().getId()).isEqualTo(firstUser.getFirst().getId());
+  }
+
+  @Nested
+  class InvalidTokens {
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidTokens")
+    void should_RejectInvalidJwtBeforeProvisioning(
+        String scenario, String subject, String issuer, List<String> audiences, String clientId) {
+      // Given
+      var token = signedJwt(subject, issuer, audiences, clientId);
+
+      // When
+      var result = mvc.get().uri("/v1/categories").with(bearerToken(token)).exchange();
+
+      // Then
+      assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+      if (subject != null) {
+        assertThat(findByOidcSubject(subject)).isEmpty();
+      }
+    }
+
+    static Stream<Arguments> invalidTokens() {
+      return Stream.of(
+          Arguments.of(
+              "unknown issuer",
+              "invalid-issuer-" + UUID.randomUUID(),
+              "https://untrusted.example.com",
+              List.of("budget-buddy-api"),
+              "web"),
+          Arguments.of(
+              "wrong audience",
+              "invalid-audience-" + UUID.randomUUID(),
+              "https://test-issuer.example.com",
+              List.of("other-api"),
+              "web"),
+          Arguments.of(
+              "wrong client",
+              "invalid-client-" + UUID.randomUUID(),
+              "https://test-issuer.example.com",
+              List.of("budget-buddy-api"),
+              "untrusted-client"),
+          Arguments.of(
+              "missing subject",
+              null,
+              "https://test-issuer.example.com",
+              List.of("budget-buddy-api"),
+              "web"),
+          Arguments.of(
+              "blank subject",
+              " ",
+              "https://test-issuer.example.com",
+              List.of("budget-buddy-api"),
+              "web"));
+    }
+  }
+
+  @Test
+  void should_UpsertOnlyOneUser_When_ConcurrentFirstRequestsArrive() throws Exception {
+    // Given
+    var subject = "concurrent-sub-" + UUID.randomUUID();
+    var start = new CountDownLatch(1);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var requests =
+          IntStream.range(0, 8)
+              .mapToObj(index ->
+                  executor.submit(() -> {
+                    start.await();
+                    return mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange();
+                  }))
+              .toList();
+
+      // When
+      start.countDown();
+
+      // Then
+      for (var request : requests) {
+        assertThat(request.get(20, TimeUnit.SECONDS)).hasStatus(HttpStatus.OK);
+      }
+    }
+    assertThat(findAllByOidcSubject(subject)).hasSize(1);
   }
 
   private Optional<UserEntity> findByOidcSubject(String oidcSubject) {
