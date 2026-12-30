@@ -1,15 +1,14 @@
 package com.budget.buddy.api;
 
+import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CLIENT_ID;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -22,9 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestJwtConfiguration.class)
 public abstract class BaseMvcIntegrationTest extends BaseIntegrationTest {
 
-  private static final String TEST_ISSUER = "https://test-issuer.example.com";
-  private static final String TEST_AUDIENCE = "budget-buddy-api";
-  private static final String TEST_KEY_ID = "integration-test-key";
+  protected static final String TEST_ISSUER = "https://test-issuer.example.com";
 
   @Autowired protected ObjectMapper objectMapper;
 
@@ -50,31 +47,23 @@ public abstract class BaseMvcIntegrationTest extends BaseIntegrationTest {
 
   /** Returns a signed bearer-token request post-processor for the given OIDC identity. */
   protected RequestPostProcessor jwtForUser(String oidcSubject) {
-    return jwtForUser(oidcSubject, TEST_ISSUER);
+    return bearerToken(signedJwt(claimsForUser(oidcSubject)));
   }
 
-  protected RequestPostProcessor jwtForUser(String oidcSubject, String issuer) {
-    return bearerToken(signedJwt(oidcSubject, issuer, List.of(TEST_AUDIENCE), "web"));
+  protected JwtClaimsSet.Builder claimsForUser(String subject) {
+    var now = Instant.now();
+    return JwtClaimsSet.builder()
+        .issuer(TEST_ISSUER)
+        .subject(subject)
+        .issuedAt(now)
+        .expiresAt(now.plusSeconds(300))
+        .audience(List.of("budget-buddy-api"))
+        .claim(CLIENT_ID, "web")
+        .claim("scope", "read write");
   }
 
-  protected String signedJwt(
-      @Nullable String subject, String issuer, List<String> audiences, @Nullable String clientId) {
-    var claimsBuilder =
-        JwtClaimsSet.builder()
-            .issuer(issuer)
-            .issuedAt(Instant.now().minusSeconds(10))
-            .expiresAt(Instant.now().plusSeconds(300))
-            .claim("aud", audiences)
-            .claim("scope", "read write");
-    if (subject != null) {
-      claimsBuilder.subject(subject);
-    }
-    if (clientId != null) {
-      claimsBuilder.claim("client_id", clientId);
-    }
-    var headers = JwsHeader.with(SignatureAlgorithm.RS256).keyId(TEST_KEY_ID).build();
-    var claims = claimsBuilder.build();
-    return jwtEncoder.encode(JwtEncoderParameters.from(headers, claims)).getTokenValue();
+  protected String signedJwt(JwtClaimsSet.Builder claims) {
+    return jwtEncoder.encode(JwtEncoderParameters.from(claims.build())).getTokenValue();
   }
 
   protected RequestPostProcessor bearerToken(String token) {

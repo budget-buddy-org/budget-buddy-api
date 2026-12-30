@@ -7,6 +7,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: https://test-issuer.example.com
+          jwk-set-uri: https://issuer.invalid/keys
           audiences:
             - budget-buddy-api
 

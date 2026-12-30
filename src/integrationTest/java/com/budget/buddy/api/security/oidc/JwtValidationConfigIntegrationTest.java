@@ -22,8 +22,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder.JwkSetUriJwtDeco
 /**
  * Verifies that JWT validation properties are correctly loaded.
  *
- * <p>HTTP-level signature, issuer, audience, client, and subject rejection are exercised with
- * signed bearer tokens in {@link OidcUserProvisioningIntegrationTest}.
+ * <p>Signed request tests cover issuer, audience and subject validation in {@link
+ * OidcUserProvisioningIntegrationTest} and client validation in ClientAccessIntegrationTest.
  */
 @DisplayName("JWT Validation Configuration Tests")
 class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {

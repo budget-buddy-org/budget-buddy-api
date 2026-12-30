@@ -27,4 +27,10 @@ public record LocalUserPrincipal(UUID localUserId, String name, Map<String, Obje
   public Collection<? extends GrantedAuthority> getAuthorities() {
     return List.of();
   }
+
+  // Spring Security includes the principal when logging successful authentication.
+  @Override
+  public String toString() {
+    return "LocalUserPrincipal[localUserId=" + localUserId + "]";
+  }
 }

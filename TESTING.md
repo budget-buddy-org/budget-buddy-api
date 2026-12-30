@@ -82,7 +82,7 @@ For wiring, security, persistence, and HTTP contract behavior. Real Postgres via
 - **Extend the right base:** `BaseMvcIntegrationTest` for HTTP/controller tests (gives `mvc`, `json(...)`,
   `parseBody(...)`, `createTestUser()`, `jwtForUser(...)`); `BaseIntegrationTest` for repository/persistence tests.
 - **Authenticate with `jwtForUser(subject)`.** Mint distinct subjects via `createTestUser()` so tests are isolated; the
-  provisioning filter auto-creates the local user on first request.
+  JWT principal converter creates the local user on first request.
 - **Drive HTTP through `MockMvcTester`** and assert on the result, not by parsing unless you need the body:
 
 ```java

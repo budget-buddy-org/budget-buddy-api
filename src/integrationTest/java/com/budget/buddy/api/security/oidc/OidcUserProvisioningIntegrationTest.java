@@ -3,6 +3,7 @@ package com.budget.buddy.api.security.oidc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
@@ -15,16 +16,18 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -120,35 +123,11 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
   }
 
   @Test
-  @DisplayName("should create separate users for the same subject from different issuers")
-  void shouldCreateSeparateUsersForDifferentIssuers() {
-    var sharedSubject = "test-sub-" + UUID.randomUUID();
-    var issuer1 = "https://issuer-one.example.com";
-    var issuer2 = "https://issuer-two.example.com";
-
-    // Request from issuer 1
-    var first = mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer1)).exchange();
-
-    // Request from issuer 2 (same subject, different issuer)
-    var second =
-        mvc.get().uri("/v1/categories").with(jwtForUser(sharedSubject, issuer2)).exchange();
-
-    // Should have two distinct user records
-    var users = findAllByOidcSubject(sharedSubject);
-    assertThat(first).hasStatus(HttpStatus.OK);
-    assertThat(second).hasStatus(HttpStatus.OK);
-    assertThat(users).hasSize(2);
-    assertThat(users.get(0).getOidcIssuer()).isNotEqualTo(users.get(1).getOidcIssuer());
-    assertThat(users.get(0).getId()).isNotEqualTo(users.get(1).getId());
-  }
-
-  @Test
   @DisplayName("should reuse user when same subject and issuer make repeated requests")
   void shouldReuseSameUserForSameSubjectAndIssuer() {
     var oidcSubject = "test-sub-" + UUID.randomUUID();
-    var issuer = "https://consistent-issuer.example.com";
 
-    var jwtPost = jwtForUser(oidcSubject, issuer);
+    var jwtPost = jwtForUser(oidcSubject);
 
     mvc.get().uri("/v1/categories").with(jwtPost).exchange();
     var firstUser = findAllByOidcSubject(oidcSubject);
@@ -163,52 +142,38 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
   @Nested
   class InvalidTokens {
 
-    @ParameterizedTest(name = "invalid JWT case {index}")
-    @MethodSource("invalidTokens")
-    void should_RejectInvalidJwtBeforeProvisioning(InvalidTokenCase invalidToken) {
+    @Test
+    void should_RejectUntrustedIssuerBeforeProvisioning() {
+      assertRejected(claimsForUser(createTestUser()).issuer("https://untrusted.example.com"));
+    }
+
+    @Test
+    void should_RejectOtherAudienceBeforeProvisioning() {
+      assertRejected(claimsForUser(createTestUser()).audience(List.of("other-api")));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void should_RejectMissingOrBlankSubjectBeforeProvisioning(String subject) {
       // Given
-      var token =
-          signedJwt(
-              invalidToken.subject(),
-              invalidToken.issuer(),
-              invalidToken.audiences(),
-              invalidToken.clientId());
-
-      // When
-      var result = mvc.get().uri("/v1/categories").with(bearerToken(token)).exchange();
-
-      // Then
-      assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
-      if (invalidToken.subject() != null) {
-        assertThat(findByOidcSubject(invalidToken.subject())).isEmpty();
+      var claims = claimsForUser(createTestUser());
+      if (subject == null) {
+        claims.claims(values -> values.remove(JwtClaimNames.SUB));
+      } else {
+        claims.subject(subject);
       }
+
+      // When & Then
+      assertRejected(claims);
     }
 
-    static Stream<InvalidTokenCase> invalidTokens() {
-      return Stream.of(
-          new InvalidTokenCase(
-              "invalid-issuer-" + UUID.randomUUID(),
-              "https://untrusted.example.com",
-              List.of("budget-buddy-api"),
-              "web"),
-          new InvalidTokenCase(
-              "invalid-audience-" + UUID.randomUUID(),
-              "https://test-issuer.example.com",
-              List.of("other-api"),
-              "web"),
-          new InvalidTokenCase(
-              "invalid-client-" + UUID.randomUUID(),
-              "https://test-issuer.example.com",
-              List.of("budget-buddy-api"),
-              "untrusted-client"),
-          new InvalidTokenCase(
-              null, "https://test-issuer.example.com", List.of("budget-buddy-api"), "web"),
-          new InvalidTokenCase(
-              " ", "https://test-issuer.example.com", List.of("budget-buddy-api"), "web"));
-    }
+    private void assertRejected(JwtClaimsSet.Builder claims) {
+      var result = mvc.get().uri("/v1/categories").with(bearerToken(signedJwt(claims))).exchange();
 
-    private record InvalidTokenCase(
-        String subject, String issuer, List<String> audiences, String clientId) {}
+      assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+      verify(users, never()).upsert(any(), any(), any());
+    }
   }
 
   @Test

@@ -70,6 +70,21 @@ class OidcLocalUserPrincipalConverterTest {
     }
 
     @Test
+    void should_OmitSubjectAndClaims_When_AuthenticationIsLogged() {
+      // Given
+      var subject = "private-subject";
+      var issuer = "https://issuer.example.com";
+      var jwt = JwtTestData.jwt(subject, issuer).claim("email", "private@example.com").build();
+      when(userService.findOrCreateByOidcSubject(subject, issuer)).thenReturn(UUID.randomUUID());
+
+      // When
+      var authentication = converter.convert(jwt);
+
+      // Then
+      assertThat(authentication.toString()).doesNotContain(subject, "private@example.com");
+    }
+
+    @Test
     void should_PropagateProvisioningFailureWithoutTreatingItAsInvalidToken() {
       // Given
       var subject = "user-123";
