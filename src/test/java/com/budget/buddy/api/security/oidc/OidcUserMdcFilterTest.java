@@ -36,7 +36,7 @@ class OidcUserMdcFilterTest {
   @AfterEach
   void tearDown() {
     SecurityContextHolder.clearContext();
-    MDC.clear();
+    MDC.remove("userId");
   }
 
   @Test
@@ -46,7 +46,8 @@ class OidcUserMdcFilterTest {
     var localUserId = UUID.randomUUID();
     setAuthenticationWithLocalPrincipal(localUserId);
     FilterChain filterChain =
-        (request, response) -> assertThat(MDC.get("userId")).isEqualTo(localUserId.toString());
+        (servletRequest, servletResponse) ->
+            assertThat(MDC.get("userId")).isEqualTo(localUserId.toString());
 
     // When
     filter.doFilterInternal(request, response, filterChain);
@@ -80,7 +81,7 @@ class OidcUserMdcFilterTest {
     // Given
     MDC.put("userId", "stale-id");
     FilterChain filterChain =
-        (request, response) -> assertThat(MDC.get("userId")).isEqualTo("stale-id");
+        (servletRequest, servletResponse) -> assertThat(MDC.get("userId")).isEqualTo("stale-id");
 
     // When
     filter.doFilterInternal(request, response, filterChain);
@@ -101,7 +102,8 @@ class OidcUserMdcFilterTest {
             .expiresAt(Instant.parse("2026-06-13T10:05:00Z"))
             .build();
     SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
-    FilterChain filterChain = (request, response) -> assertThat(MDC.get("userId")).isNull();
+    FilterChain filterChain =
+        (servletRequest, servletResponse) -> assertThat(MDC.get("userId")).isNull();
 
     // When
     filter.doFilterInternal(request, response, filterChain);
