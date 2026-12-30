@@ -64,12 +64,14 @@ class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
       Currency currency,
       LocalDate date) {
     var body = new TransactionWrite(categoryId, amount, type, currency, date, null);
-    mvc.post()
-        .uri("/v1/transactions")
-        .with(jwtForUser(ownerId))
-        .contentType(MediaType.APPLICATION_JSON)
-        .content(json(body))
-        .exchange();
+    var result =
+        mvc.post()
+            .uri("/v1/transactions")
+            .with(jwtForUser(ownerId))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json(body))
+            .exchange();
+    assertThat(result).hasStatus(HttpStatus.CREATED);
   }
 
   private MonthlySummary getSummary(String ownerId) throws Exception {
@@ -86,13 +88,18 @@ class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
   }
 
   private List<MonthlySummary> getTrend(String ownerId, String from) throws Exception {
+    return getTrend(ownerId, from, EUR);
+  }
+
+  private List<MonthlySummary> getTrend(String ownerId, String from, Currency currency)
+      throws Exception {
     var result =
         mvc.get()
             .uri(
                 "/v1/transactions/summary/trend?from={f}&to={t}&currency={c}",
                 from,
                 TransactionSummaryIntegrationTest.MARCH,
-                TransactionSummaryIntegrationTest.EUR)
+                currency)
             .with(jwtForUser(ownerId))
             .exchange();
     assertThat(result).hasStatus(HttpStatus.OK);
@@ -236,6 +243,30 @@ class TransactionSummaryIntegrationTest extends BaseMvcIntegrationTest {
 
   @Nested
   class Trend {
+    @Test
+    void should_CountExcludedTransactionsPerMonth_When_CurrenciesDiffer() throws Exception {
+      // Given
+      var category = createCategory(userId, "Travel");
+      var february = LocalDate.of(2026, Month.FEBRUARY, 10);
+      var march = february.plusMonths(1);
+      createTransaction(userId, category, 700L, EXPENSE, USD, february);
+      createTransaction(userId, category, 300L, INCOME, EUR, february);
+      createTransaction(userId, category, 900L, EXPENSE, GBP, march);
+      createTransaction(userId, category, 200L, INCOME, EUR, march);
+
+      // When
+      var trend = getTrend(userId, "2026-02", USD);
+
+      // Then
+      assertThat(trend)
+          .extracting(
+              MonthlySummary::month,
+              MonthlySummary::currency,
+              MonthlySummary::income,
+              MonthlySummary::expense,
+              MonthlySummary::excludedTransactionCount)
+          .containsExactly(tuple("2026-02", USD, 0L, 700L, 1), tuple(MARCH, USD, 0L, 0L, 2));
+    }
 
     @Test
     void should_ReturnOneBucketPerMonth_OldestFirst() throws Exception {

@@ -55,12 +55,14 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
       LocalDate date) {
     var body =
         new TransactionWrite(categoryId, amount, type, Currency.getInstance(currency), date, null);
-    mvc.post()
-        .uri("/v1/transactions")
-        .with(jwtForUser(ownerId))
-        .contentType(MediaType.APPLICATION_JSON)
-        .content(json(body))
-        .exchange();
+    var result =
+        mvc.post()
+            .uri("/v1/transactions")
+            .with(jwtForUser(ownerId))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json(body))
+            .exchange();
+    assertThat(result).hasStatus(HttpStatus.CREATED);
   }
 
   private CategorySpendingSummary getSummary(String ownerId) throws Exception {

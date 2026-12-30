@@ -4,13 +4,12 @@ import java.time.LocalDate;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.data.repository.Repository;
 
-@Repository
-public class CategorySummaryRepository {
+public interface CategorySummaryRepository extends Repository<CategoryEntity, UUID> {
 
-  private static final String SUMMARY_SQL =
+  @Query(
       """
       SELECT c.id    AS category_id,
              c.name  AS category_name,
@@ -27,31 +26,7 @@ public class CategorySummaryRepository {
       WHERE c.owner_id = :ownerId
       GROUP BY c.id
       ORDER BY c.name
-      """;
-
-  private final JdbcClient jdbcClient;
-
-  public CategorySummaryRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
-
-  public List<CategorySummaryRow> getSummary(
-      UUID ownerId, LocalDate monthStart, LocalDate monthEnd, Currency currency) {
-
-    return jdbcClient
-        .sql(SUMMARY_SQL)
-        .param("ownerId", ownerId)
-        .param("monthStart", monthStart)
-        .param("monthEnd", monthEnd)
-        .param("currency", currency.getCurrencyCode())
-        .query((rs, _) ->
-            new CategorySummaryRow(
-                rs.getObject("category_id", UUID.class),
-                rs.getString("category_name"),
-                rs.getObject("monthly_budget", Long.class),
-                rs.getLong("spent"),
-                rs.getInt("transaction_count"),
-                rs.getInt("excluded_transaction_count")))
-        .list();
-  }
+      """)
+  List<CategorySummaryRow> getSummary(
+      UUID ownerId, LocalDate monthStart, LocalDate monthEnd, Currency currency);
 }
