@@ -1,6 +1,6 @@
 package com.budget.buddy.api.base.crudl.base;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginationMeta;
+import com.budget.buddy.contracts.generated.model.PaginationMeta;
 import java.util.List;
 import org.springframework.data.domain.Page;
 

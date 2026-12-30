@@ -1,11 +1,11 @@
 package com.budget.buddy.api.category;
 
 import com.budget.buddy.api.base.crudl.base.BaseEntityController;
-import com.budget.buddy.budget_buddy_contracts.generated.api.CategoriesApi;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Category;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingSummary;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedCategories;
+import com.budget.buddy.contracts.generated.api.CategoriesApi;
+import com.budget.buddy.contracts.generated.model.Category;
+import com.budget.buddy.contracts.generated.model.CategorySpendingSummary;
+import com.budget.buddy.contracts.generated.model.CategoryWrite;
+import com.budget.buddy.contracts.generated.model.PaginatedCategories;
 import java.net.URI;
 import java.util.Currency;
 import java.util.UUID;

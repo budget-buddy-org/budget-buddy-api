@@ -7,9 +7,9 @@ import static org.mockito.Mockito.when;
 
 import com.budget.buddy.api.user.UserService;
 import com.budget.buddy.api.user.me.preferences.UserPreferencesService;
-import com.budget.buddy.budget_buddy_contracts.generated.model.ClientSettingsWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import com.budget.buddy.contracts.generated.model.ClientSettingsWrite;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferencesWrite;
 import java.util.Currency;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;

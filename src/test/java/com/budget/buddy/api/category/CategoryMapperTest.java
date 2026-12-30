@@ -2,8 +2,8 @@ package com.budget.buddy.api.category;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.Category;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
+import com.budget.buddy.contracts.generated.model.Category;
+import com.budget.buddy.contracts.generated.model.CategoryWrite;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;

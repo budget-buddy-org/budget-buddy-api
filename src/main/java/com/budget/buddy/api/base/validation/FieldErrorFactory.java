@@ -1,6 +1,6 @@
 package com.budget.buddy.api.base.validation;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
+import com.budget.buddy.contracts.generated.model.FieldError;
 import jakarta.validation.ConstraintViolation;
 import java.util.Objects;
 import lombok.AccessLevel;

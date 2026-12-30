@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
+import com.budget.buddy.contracts.generated.model.PaginatedTransactions;
+import com.budget.buddy.contracts.generated.model.Transaction;
+import com.budget.buddy.contracts.generated.model.TransactionWrite;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;

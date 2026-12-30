@@ -2,12 +2,12 @@ package com.budget.buddy.api.user.me;
 
 import com.budget.buddy.api.user.UserService;
 import com.budget.buddy.api.user.me.preferences.UserPreferencesService;
-import com.budget.buddy.budget_buddy_contracts.generated.api.UsersApi;
-import com.budget.buddy.budget_buddy_contracts.generated.model.ClientSettings;
-import com.budget.buddy.budget_buddy_contracts.generated.model.ClientSettingsWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Me;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import com.budget.buddy.contracts.generated.api.UsersApi;
+import com.budget.buddy.contracts.generated.model.ClientSettings;
+import com.budget.buddy.contracts.generated.model.ClientSettingsWrite;
+import com.budget.buddy.contracts.generated.model.Me;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferencesWrite;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

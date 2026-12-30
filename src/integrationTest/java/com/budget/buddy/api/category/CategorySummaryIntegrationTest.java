@@ -3,11 +3,11 @@ package com.budget.buddy.api.category;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingRow;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingSummary;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
+import com.budget.buddy.contracts.generated.model.CategorySpendingRow;
+import com.budget.buddy.contracts.generated.model.CategorySpendingSummary;
+import com.budget.buddy.contracts.generated.model.CategoryWrite;
+import com.budget.buddy.contracts.generated.model.TransactionType;
+import com.budget.buddy.contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.Currency;
@@ -42,8 +42,7 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(json(body))
             .exchange();
-    return parseBody(result, com.budget.buddy.budget_buddy_contracts.generated.model.Category.class)
-        .id();
+    return parseBody(result, com.budget.buddy.contracts.generated.model.Category.class).id();
   }
 
   private void createTransaction(

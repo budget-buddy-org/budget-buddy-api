@@ -2,7 +2,7 @@ package com.budget.buddy.api.transaction;
 
 import com.budget.buddy.api.base.crudl.ownable.OwnerIdProvider;
 import com.budget.buddy.api.base.exception.ValidationException;
-import com.budget.buddy.budget_buddy_contracts.generated.model.MonthlySummary;
+import com.budget.buddy.contracts.generated.model.MonthlySummary;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;

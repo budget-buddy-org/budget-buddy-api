@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
+import com.budget.buddy.contracts.generated.model.FieldError;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Path;
 import org.junit.jupiter.api.DisplayName;

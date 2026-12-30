@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferencesWrite;
 import java.util.Currency;
 import java.util.Optional;
 import java.util.UUID;

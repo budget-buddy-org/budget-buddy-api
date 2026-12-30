@@ -1,6 +1,6 @@
 package com.budget.buddy.api.user.me.preferences;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Currency;
 import java.util.List;

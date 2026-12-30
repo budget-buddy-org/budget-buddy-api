@@ -3,10 +3,10 @@ package com.budget.buddy.api.user.me;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import com.budget.buddy.contracts.generated.model.FieldError;
+import com.budget.buddy.contracts.generated.model.Problem;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferencesWrite;
 import java.util.Currency;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;

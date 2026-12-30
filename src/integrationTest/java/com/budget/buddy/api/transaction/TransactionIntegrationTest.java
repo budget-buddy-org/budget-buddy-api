@@ -3,12 +3,12 @@ package com.budget.buddy.api.transaction;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Category;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
+import com.budget.buddy.contracts.generated.model.Category;
+import com.budget.buddy.contracts.generated.model.CategoryWrite;
+import com.budget.buddy.contracts.generated.model.PaginatedTransactions;
+import com.budget.buddy.contracts.generated.model.Transaction;
+import com.budget.buddy.contracts.generated.model.TransactionType;
+import com.budget.buddy.contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.Currency;

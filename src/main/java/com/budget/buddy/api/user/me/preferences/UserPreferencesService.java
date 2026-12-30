@@ -2,8 +2,8 @@ package com.budget.buddy.api.user.me.preferences;
 
 import com.budget.buddy.api.base.crudl.ownable.OwnableEntityService;
 import com.budget.buddy.api.base.crudl.ownable.OwnerIdProvider;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
-import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import com.budget.buddy.contracts.generated.model.UserPreferences;
+import com.budget.buddy.contracts.generated.model.UserPreferencesWrite;
 import java.util.Collections;
 import java.util.UUID;
 import org.springframework.stereotype.Service;

@@ -3,10 +3,10 @@ package com.budget.buddy.api.category;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Category;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedCategories;
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginationMeta;
+import com.budget.buddy.contracts.generated.model.Category;
+import com.budget.buddy.contracts.generated.model.CategoryWrite;
+import com.budget.buddy.contracts.generated.model.PaginatedCategories;
+import com.budget.buddy.contracts.generated.model.PaginationMeta;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;

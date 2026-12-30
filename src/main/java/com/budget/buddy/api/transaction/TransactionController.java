@@ -1,12 +1,12 @@
 package com.budget.buddy.api.transaction;
 
 import com.budget.buddy.api.base.crudl.base.BaseEntityController;
-import com.budget.buddy.budget_buddy_contracts.generated.api.TransactionsApi;
-import com.budget.buddy.budget_buddy_contracts.generated.model.MonthlySummary;
-import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
+import com.budget.buddy.contracts.generated.api.TransactionsApi;
+import com.budget.buddy.contracts.generated.model.MonthlySummary;
+import com.budget.buddy.contracts.generated.model.PaginatedTransactions;
+import com.budget.buddy.contracts.generated.model.Transaction;
+import com.budget.buddy.contracts.generated.model.TransactionType;
+import com.budget.buddy.contracts.generated.model.TransactionWrite;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.Currency;

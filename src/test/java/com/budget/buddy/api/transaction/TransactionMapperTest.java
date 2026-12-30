@@ -4,9 +4,9 @@ import static com.budget.buddy.api.transaction.TransactionType.EXPENSE;
 import static com.budget.buddy.api.transaction.TransactionType.INCOME;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
-import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
+import com.budget.buddy.contracts.generated.model.Transaction;
+import com.budget.buddy.contracts.generated.model.TransactionType;
+import com.budget.buddy.contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;

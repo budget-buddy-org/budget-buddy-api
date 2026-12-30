@@ -3,8 +3,8 @@ package com.budget.buddy.api.base;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
+import com.budget.buddy.contracts.generated.model.FieldError;
+import com.budget.buddy.contracts.generated.model.Problem;
 import java.net.URI;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

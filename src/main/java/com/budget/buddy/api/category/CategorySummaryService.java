@@ -1,7 +1,7 @@
 package com.budget.buddy.api.category;
 
 import com.budget.buddy.api.base.crudl.ownable.OwnerIdProvider;
-import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingSummary;
+import com.budget.buddy.contracts.generated.model.CategorySpendingSummary;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.Currency;

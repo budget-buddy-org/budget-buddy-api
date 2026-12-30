@@ -2,7 +2,7 @@ package com.budget.buddy.api.base;
 
 import com.budget.buddy.api.base.exception.ValidationException;
 import com.budget.buddy.api.base.validation.FieldErrorFactory;
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
+import com.budget.buddy.contracts.generated.model.FieldError;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.time.format.DateTimeParseException;
