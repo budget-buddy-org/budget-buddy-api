@@ -1,0 +1,51 @@
+package com.budget.buddy.api.base.crudl.base;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class BaseEntityListenerTest {
+
+  @Mock private Supplier<String> idGenerator;
+
+  @InjectMocks private BaseEntityListener<DummyEntity, String> listener;
+
+  @Test
+  void onBeforeConvert_ShouldSetId_When_NewEntity() {
+    // Given
+    var entity = new DummyEntity();
+    var newId = "newId";
+    when(idGenerator.get()).thenReturn(newId);
+
+    // When
+    listener.onBeforeConvert(entity);
+
+    // Then
+    assertThat(entity.getId()).isEqualTo(newId);
+    verify(idGenerator).get();
+  }
+
+  @Test
+  void onBeforeConvert_ShouldNotSetId_When_ExistingEntity() {
+    // Given
+    var entity = new DummyEntity();
+    var existingId = "existingId";
+    entity.setId(existingId);
+
+    // When
+    listener.onBeforeConvert(entity);
+
+    // Then
+    assertThat(entity.getId()).isEqualTo(existingId);
+    verifyNoInteractions(idGenerator);
+  }
+}

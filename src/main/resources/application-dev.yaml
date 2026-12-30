@@ -16,7 +16,7 @@ spring:
 logging:
   level:
     web: DEBUG
-    com.budget.buddy.budget_buddy_api: TRACE
+    com.budget.buddy.api: TRACE
     org.springframework:
       jdbc: DEBUG
       security: DEBUG

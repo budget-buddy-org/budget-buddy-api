@@ -30,8 +30,8 @@ Or add `gpr.user` / `gpr.key` to `~/.gradle/gradle.properties`.
 ./gradlew test                                          # unit tests
 ./gradlew integrationTest                               # integration tests (requires Docker)
 ./gradlew check                                         # unit + integration tests + JaCoCo coverage report
-./gradlew test --tests "com.budget.buddy.budget_buddy_api.category.CategoryServiceTest"          # single unit test
-./gradlew integrationTest --tests "com.budget.buddy.budget_buddy_api.category.CategoryIntegrationTest"  # single integration test
+./gradlew test --tests "com.budget.buddy.api.category.CategoryServiceTest"          # single unit test
+./gradlew integrationTest --tests "com.budget.buddy.api.category.CategoryIntegrationTest"  # single integration test
 ```
 
 See [TESTING.md](TESTING.md) for how to write tests — naming & structure, unit vs. integration policy, and the coverage
