@@ -4,7 +4,6 @@ import static com.budget.buddy.budget_buddy_api.transaction.TransactionType.EXPE
 import static com.budget.buddy.budget_buddy_api.transaction.TransactionType.INCOME;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.budget.buddy.budget_buddy_api.base.mapper.CurrencyMapperImpl;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
@@ -29,8 +28,7 @@ class TransactionMapperTest {
   private static final Currency EUR = Currency.getInstance("EUR");
   private static final Currency USD = Currency.getInstance("USD");
 
-  private final TransactionMapper transactionMapper =
-      new TransactionMapperImpl(new CurrencyMapperImpl());
+  private final TransactionMapper transactionMapper = new TransactionMapperImpl();
 
   @Nested
   class ToEntity {

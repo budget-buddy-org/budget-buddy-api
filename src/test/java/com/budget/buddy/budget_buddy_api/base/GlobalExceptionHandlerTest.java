@@ -1,613 +1,323 @@
 package com.budget.buddy.budget_buddy_api.base;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON;
 
 import com.budget.buddy.budget_buddy_api.base.exception.ValidationException;
 import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 import java.net.URI;
 import java.time.format.DateTimeParseException;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
+import java.util.Set;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.validation.BindingResult;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("GlobalExceptionHandler Tests")
 class GlobalExceptionHandlerTest {
+  private static final URI INSTANCE = URI.create("/v1/categories");
+  private final ServletWebRequest request =
+      new ServletWebRequest(new MockHttpServletRequest("GET", INSTANCE.getPath()));
+  @InjectMocks private GlobalExceptionHandler handler;
 
-  private static final String REQUEST_URI = "/test";
-  private static final URI PROBLEM_TYPE = URI.create("about:blank");
-  @Mock private ServletWebRequest webRequest;
-  @Mock private HttpServletRequest httpServletRequest;
-  private GlobalExceptionHandler handler;
-
-  private static void assertProblemResponse(ResponseEntity<Problem> response) {
-    assertThat(response)
-        .extracting(HttpEntity::getHeaders)
-        .returns(APPLICATION_PROBLEM_JSON, HttpHeaders::getContentType);
-
-    assertThat(response)
-        .extracting(HttpEntity::getBody)
-        .returns(PROBLEM_TYPE, Problem::type)
-        .returns(URI.create(REQUEST_URI), Problem::instance);
-  }
-
-  @BeforeEach
-  void init() {
-    lenient().when(httpServletRequest.getRequestURI()).thenReturn(REQUEST_URI);
-    lenient().when(webRequest.getRequest()).thenReturn(httpServletRequest);
-    handler = new GlobalExceptionHandler();
-  }
-
-  static class MockPropertyPath implements Path {
-
-    private final String name;
-
-    MockPropertyPath(String name) {
-      this.name = name;
-    }
-
-    @Override
-    public String toString() {
-      return name;
-    }
-
-    @Override
-    public Iterator<Node> iterator() {
-      return Collections.emptyIterator();
-    }
+  private static ProblemDetail assertProblem(ResponseEntity<Object> response, HttpStatus status) {
+    assertThat(response).isNotNull();
+    assertThat(response.getStatusCode()).isEqualTo(status);
+    assertThat(response.getBody()).isInstanceOf(ProblemDetail.class);
+    var problem = (ProblemDetail) response.getBody();
+    assertThat(problem)
+        .returns(URI.create("about:blank"), ProblemDetail::getType)
+        .returns(status.value(), ProblemDetail::getStatus)
+        .returns(status.getReasonPhrase(), ProblemDetail::getTitle)
+        .returns(INSTANCE, ProblemDetail::getInstance);
+    return problem;
   }
 
   @Nested
-  @DisplayName("MethodArgumentNotValidException Handler")
-  class MethodArgumentNotValidExceptionTests {
+  class Validation {
+    @Test
+    void should_ReturnFieldErrors_When_RequestBodyIsInvalid(
+        @Mock MethodArgumentNotValidException ex) {
+      // Given
+      var binding = new BeanPropertyBindingResult(new Object(), "body");
+      binding.addError(new org.springframework.validation.FieldError("body", "name", "required"));
+      when(ex.getBindingResult()).thenReturn(binding);
 
-    private static void assertResponseEntity(ResponseEntity<Problem> response) {
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.BAD_REQUEST, ResponseEntity::getStatusCode)
-          .extracting(ResponseEntity::getBody)
-          .returns(HttpStatus.BAD_REQUEST.value(), Problem::status)
-          .returns(HttpStatus.BAD_REQUEST.getReasonPhrase(), Problem::title)
-          .returns("One or more fields are invalid", Problem::detail)
-          .returns(PROBLEM_TYPE, Problem::type);
+      // When
+      var response =
+          handler.handleMethodArgumentNotValid(
+              ex, HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
 
-      assertThat(response.getBody()).extracting(Problem::errors).isNotNull();
+      // Then
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties())
+          .containsEntry("errors", List.of(new FieldError("name", "required")));
     }
 
     @Test
-    @DisplayName("should handle validation exception with single field error")
-    void shouldHandleSingleFieldError() {
+    void should_ReportAllViolations_When_ConstraintsFail(
+        @Mock ConstraintViolation<?> first, @Mock ConstraintViolation<?> second, @Mock Path path) {
       // Given
-      var exception = mock(MethodArgumentNotValidException.class);
-      var bindingResult = mock(BindingResult.class);
-      var fieldError = new org.springframework.validation.FieldError("object", "field", "message");
-      when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(fieldError));
-      when(exception.getBindingResult()).thenReturn(bindingResult);
+      when(first.getPropertyPath()).thenReturn(path);
+      when(path.toString()).thenReturn("size");
+      when(first.getMessage()).thenReturn("too large");
+      when(second.getMessage()).thenReturn("invalid");
+      var ex = new ConstraintViolationException(Set.of(first, second));
 
       // When
-      var response = handler.handleValidationException(exception, webRequest);
+      var response = handler.handleConstraintViolation(ex, request);
 
       // Then
-      assertResponseEntity(response);
-      var problem = response.getBody();
-      assertThat(problem.errors()).hasSize(1).containsExactly(new FieldError("field", "message"));
-    }
-  }
-
-  @Nested
-  @DisplayName("ConstraintViolationException Handler")
-  class ConstraintViolationExceptionTests {
-
-    private static void assertResponseEntity(ResponseEntity<Problem> response) {
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.BAD_REQUEST, ResponseEntity::getStatusCode)
-          .extracting(ResponseEntity::getBody)
-          .returns(HttpStatus.BAD_REQUEST.value(), Problem::status)
-          .returns(HttpStatus.BAD_REQUEST.getReasonPhrase(), Problem::title)
-          .returns("Constraint violations", Problem::detail);
-
-      assertThat(response.getBody()).extracting(Problem::errors).isNotNull();
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties().get("errors"))
+          .asInstanceOf(InstanceOfAssertFactories.list(FieldError.class))
+          .containsExactlyInAnyOrder(
+              new FieldError("size", "too large"), new FieldError("null", "invalid"));
     }
 
     @Test
-    @DisplayName("should handle constraint violation with single violation")
-    void shouldHandleSingleConstraintViolation() {
+    void should_OmitErrors_When_NoFieldIsAffected() {
       // Given
-      var violation = mock(ConstraintViolation.class);
-      when(violation.getPropertyPath()).thenReturn(new MockPropertyPath("username"));
-      when(violation.getMessage()).thenReturn("must be unique");
-
-      var violations = new HashSet<ConstraintViolation<?>>();
-      violations.add(violation);
-
-      var exception = new ConstraintViolationException(violations);
+      var ex = new ConstraintViolationException(Set.of());
 
       // When
-      var response = handler.handleConstraintViolation(exception, webRequest);
+      var response = handler.handleConstraintViolation(ex, request);
 
       // Then
-      assertResponseEntity(response);
-      var problem = response.getBody();
-      assertThat(problem.errors())
-          .hasSize(1)
-          .containsExactly(new FieldError("username", "must be unique"));
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties()).isNull();
     }
 
     @Test
-    @DisplayName("should handle constraint violation with multiple violations")
-    void shouldHandleMultipleConstraintViolations() {
+    void should_ExposeSafeDetail_When_DomainValidationFails() {
       // Given
-      var violation1 = mock(ConstraintViolation.class);
-      when(violation1.getPropertyPath()).thenReturn(new MockPropertyPath("email"));
-      when(violation1.getMessage()).thenReturn("invalid email format");
-
-      var violation2 = mock(ConstraintViolation.class);
-      when(violation2.getPropertyPath()).thenReturn(new MockPropertyPath("age"));
-      when(violation2.getMessage()).thenReturn("must be at least 18");
-
-      var violations = new HashSet<ConstraintViolation<?>>();
-      violations.add(violation1);
-      violations.add(violation2);
-
-      var exception = new ConstraintViolationException(violations);
+      var ex = new ValidationException("Unknown category");
 
       // When
-      var response = handler.handleConstraintViolation(exception, webRequest);
+      var response = handler.handleValidation(ex, request);
 
       // Then
-      assertResponseEntity(response);
-      var problem = response.getBody();
-      assertThat(problem.errors())
-          .hasSize(2)
-          .contains(
-              new FieldError("email", "invalid email format"),
-              new FieldError("age", "must be at least 18"));
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getDetail())
+          .isEqualTo("Unknown category");
     }
 
     @Test
-    @DisplayName("should handle constraint violation with null property path")
-    void shouldHandleNullPropertyPath() {
+    void should_Return400_When_DateCannotBeParsed() {
       // Given
-      var violation = mock(ConstraintViolation.class);
-      when(violation.getPropertyPath()).thenReturn(null);
-      when(violation.getMessage()).thenReturn("validation failed");
-
-      var violations = new HashSet<ConstraintViolation<?>>();
-      violations.add(violation);
-
-      var exception = new ConstraintViolationException(violations);
+      var ex = new DateTimeParseException("parse failed", "private input", 0);
 
       // When
-      var response = handler.handleConstraintViolation(exception, webRequest);
+      var response = handler.handleDateTimeParse(ex, request);
 
       // Then
-      assertResponseEntity(response);
-      var problem = response.getBody();
-      assertThat(problem.errors())
-          .hasSize(1)
-          .containsExactly(new FieldError("null", "validation failed"));
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getDetail())
+          .isEqualTo("Invalid date or time value");
     }
   }
 
   @Nested
-  @DisplayName("NoSuchElementException Handler")
-  class NoSuchElementExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(strings = {"Category not found", "User not found", "Transaction not found"})
-    @DisplayName("should handle NoSuchElementException with various messages")
-    void shouldHandleNotFound(String message) {
-      // Given
-      var exception = new NoSuchElementException(message);
-
-      // When
-      var response = handler.handleNotFound(exception, webRequest);
-
-      // Then
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.NOT_FOUND, ResponseEntity::getStatusCode)
-          .extracting(HttpEntity::getBody)
-          .returns(HttpStatus.NOT_FOUND.getReasonPhrase(), Problem::title);
+  class ReadRequestBody {
+    private HttpMessageNotReadableException unreadable(Throwable cause) {
+      return new HttpMessageNotReadableException(
+          "private input", cause, new MockHttpInputMessage(new byte[0]));
     }
-  }
-
-  @Nested
-  @DisplayName("NoResourceFoundException Handler")
-  class NoResourceFoundExceptionTests {
 
     @Test
-    @DisplayName("should handle NoResourceFoundException")
-    void shouldHandleNoResourceFoundException() {
+    void should_IdentifyUnknownField_When_PropertyIsUnrecognized(
+        @Mock UnrecognizedPropertyException cause) throws Exception {
       // Given
-      var exception = mock(NoResourceFoundException.class);
-      when(exception.getMessage()).thenReturn("Resource /api/not-found not found");
+      when(cause.getPropertyName()).thenReturn("extra");
+      var ex = unreadable(cause);
 
       // When
-      var response = handler.handleNoResourceFoundException(exception, webRequest);
+      var response = handler.handleException(ex, request);
 
       // Then
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.NOT_FOUND, ResponseEntity::getStatusCode)
-          .extracting(HttpEntity::getBody)
-          .returns(HttpStatus.NOT_FOUND.getReasonPhrase(), Problem::title)
-          .returns("Resource not found", Problem::detail)
-          .returns(HttpStatus.NOT_FOUND.value(), Problem::status);
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties())
+          .containsEntry("errors", List.of(new FieldError("extra", "unknown field")));
     }
-  }
-
-  @Nested
-  @DisplayName("AccessDeniedException Handler")
-  class AccessDeniedExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"Access denied", "Insufficient permissions", "User does not have required role"})
-    @DisplayName("should handle AccessDeniedException with various messages")
-    void shouldHandleAccessDenied(String message) {
-      // Given
-      var exception = new AccessDeniedException(message);
-
-      // When
-      var response = handler.handleAccessDenied(exception, webRequest);
-
-      // Then
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.FORBIDDEN, ResponseEntity::getStatusCode)
-          .extracting(HttpEntity::getBody)
-          .returns(HttpStatus.FORBIDDEN.getReasonPhrase(), Problem::title)
-          .returns("Access denied", Problem::detail)
-          .returns(HttpStatus.FORBIDDEN.value(), Problem::status);
-    }
-
-    @Nested
-    @DisplayName("AuthenticationException Handler")
-    class AuthenticationExceptionTests {
-
-      @ParameterizedTest
-      @ValueSource(strings = {"Invalid credentials", "Token expired", "Invalid or missing token"})
-      @DisplayName("should handle AuthenticationException with various messages")
-      void shouldHandleAuthenticationException(String message) {
-        // Given
-        var exception = mock(AuthenticationException.class);
-        when(exception.getMessage()).thenReturn(message);
-
-        // When
-        var response = handler.handleAuthenticationException(exception, webRequest);
-
-        // Then
-        assertProblemResponse(response);
-        assertThat(response)
-            .returns(HttpStatus.UNAUTHORIZED, ResponseEntity::getStatusCode)
-            .extracting(HttpEntity::getBody)
-            .returns(HttpStatus.UNAUTHORIZED.getReasonPhrase(), Problem::title)
-            .returns("Authentication failed", Problem::detail)
-            .returns(HttpStatus.UNAUTHORIZED.value(), Problem::status);
-      }
-    }
-  }
-
-  @Nested
-  @DisplayName("DataIntegrityViolationException Handler")
-  class DataIntegrityViolationExceptionTests {
 
     @Test
-    @DisplayName("should handle DataIntegrityViolationException")
-    void shouldHandleDataIntegrity() {
+    void should_IncludeArrayIndex_When_NestedValueIsInvalid(@Mock MismatchedInputException cause)
+        throws Exception {
       // Given
-      var cause = new RuntimeException("Unique constraint violation");
-      var exception = new DataIntegrityViolationException("Data integrity violation", cause);
+      when(cause.getPath())
+          .thenReturn(
+              List.of(
+                  new JacksonException.Reference(String.class, "amount"),
+                  new JacksonException.Reference(String.class, 0)));
+      var ex = unreadable(cause);
 
       // When
-      var response = handler.handleDataIntegrity(exception, webRequest);
+      var response = handler.handleException(ex, request);
 
       // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-      assertThat(response.getBody()).isNotNull().returns(409, Problem::status);
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties())
+          .containsEntry("errors", List.of(new FieldError("amount.[0]", "invalid value")));
+    }
+
+    @Test
+    void should_UseFallbackField_When_PathIsEmpty(@Mock MismatchedInputException cause)
+        throws Exception {
+      // Given
+      var ex = unreadable(cause);
+
+      // When
+      var response = handler.handleException(ex, request);
+
+      // Then
+      assertThat(assertProblem(response, HttpStatus.BAD_REQUEST).getProperties())
+          .containsEntry("errors", List.of(new FieldError("null", "invalid value")));
+    }
+
+    @Test
+    void should_UseMvcDetail_When_JsonIsMalformed() throws Exception {
+      // Given
+      var ex =
+          new HttpMessageNotReadableException(
+              "private input", new MockHttpInputMessage(new byte[0]));
+
+      // When
+      var response = handler.handleException(ex, request);
+
+      // Then
+      var problem = assertProblem(response, HttpStatus.BAD_REQUEST);
+      assertThat(problem.getDetail()).isNotBlank().doesNotContain("private input");
+      assertThat(problem.getProperties()).isNull();
     }
   }
 
   @Nested
-  @DisplayName("HttpMessageNotReadableException Handler")
-  class HttpMessageNotReadableExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(strings = {"Malformed JSON", "Invalid request body", "Missing required field"})
-    @DisplayName("should handle HttpMessageNotReadableException with various messages")
-    void shouldHandleNotReadable(String message) {
+  class DomainErrors {
+    @Test
+    void should_Return404_When_EntityIsMissing() {
       // Given
-      var exception = mock(HttpMessageNotReadableException.class);
-      when(exception.getMessage()).thenReturn(message);
+      var ex = new NoSuchElementException("internal id");
 
       // When
-      var response = handler.handleNotReadable(exception, webRequest);
+      var response = handler.handleNotFound(ex, request);
 
       // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      var problem = response.getBody();
+      assertThat(assertProblem(response, HttpStatus.NOT_FOUND).getDetail())
+          .isEqualTo("Resource not found");
+    }
+
+    @Test
+    void should_Return409_When_DataIntegrityIsViolated() {
+      // Given
+      var ex = new DataIntegrityViolationException("database detail");
+
+      // When
+      var response = handler.handleDataIntegrity(ex, request);
+
+      // Then
+      assertThat(assertProblem(response, HttpStatus.CONFLICT).getDetail())
+          .isEqualTo("A data conflict occurred");
+    }
+
+    @Test
+    void should_Return501_When_OperationIsUnsupported() {
+      // Given
+      var ex = new UnsupportedOperationException("private detail");
+
+      // When
+      var response = handler.handleUnsupported(ex, request);
+
+      // Then
+      assertThat(assertProblem(response, HttpStatus.NOT_IMPLEMENTED).getDetail())
+          .isEqualTo("Operation not supported");
+    }
+  }
+
+  @Nested
+  class Security {
+    @Test
+    void should_Return401_When_AuthenticationFails() {
+      // Given
+      var ex = new BadCredentialsException("internal reason");
+
+      // When
+      var response = handler.handleAuthentication(ex, request);
+
+      // Then
+      assertThat(assertProblem(response, HttpStatus.UNAUTHORIZED).getDetail())
+          .isEqualTo("Authentication failed");
+    }
+
+    @Test
+    void should_Return403_When_AccessIsDenied() {
+      // Given
+      var ex = new AccessDeniedException("internal reason");
+
+      // When
+      var response = handler.handleAccessDenied(ex, request);
+
+      // Then
+      assertThat(assertProblem(response, HttpStatus.FORBIDDEN).getDetail())
+          .isEqualTo("Access denied");
+    }
+  }
+
+  @Nested
+  class Fallback {
+    @Test
+    void should_PreserveCustomTypeAndSupplyTitle_When_StatusIsNonStandard(
+        @Mock WebRequest nonServlet) {
+      // Given
+      var problem = ProblemDetail.forStatus(499);
+      var type = URI.create("urn:test:custom");
+      problem.setType(type);
+
+      // When
+      var response =
+          handler.createResponseEntity(
+              problem, HttpHeaders.EMPTY, HttpStatusCode.valueOf(499), nonServlet);
+
+      // Then
+      assertThat(response.getStatusCode().value()).isEqualTo(499);
       assertThat(problem)
-          .returns(HttpStatus.BAD_REQUEST.getReasonPhrase(), Problem::title)
-          .returns(400, Problem::status);
+          .returns(type, ProblemDetail::getType)
+          .returns("HTTP 499", ProblemDetail::getTitle)
+          .returns(null, ProblemDetail::getInstance);
     }
-
-    @Test
-    @DisplayName("should return field error when cause is UnrecognizedPropertyException")
-    void shouldHandleUnrecognizedProperty() {
-      // Given
-      var cause = mock(UnrecognizedPropertyException.class);
-      when(cause.getPropertyName()).thenReturn("unknownField");
-      var exception = mock(HttpMessageNotReadableException.class);
-      when(exception.getCause()).thenReturn(cause);
-
-      // When
-      var response = handler.handleNotReadable(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().errors())
-          .hasSize(1)
-          .first()
-          .satisfies(e -> {
-            assertThat(e.field()).isEqualTo("unknownField");
-            assertThat(e.message()).isEqualTo("unknown field");
-          });
-    }
-
-    @Test
-    @DisplayName(
-        "should return field error with json path when cause is MismatchedInputException with path")
-    void shouldHandleMismatchedInputWithPath() {
-      // Given
-      var ref1 = new JacksonException.Reference(String.class, "amount");
-      var ref2 = new JacksonException.Reference(String.class, 0);
-      var cause = mock(MismatchedInputException.class);
-      when(cause.getPath()).thenReturn(List.of(ref1, ref2));
-      var exception = mock(HttpMessageNotReadableException.class);
-      when(exception.getCause()).thenReturn(cause);
-
-      // When
-      var response = handler.handleNotReadable(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().errors())
-          .hasSize(1)
-          .first()
-          .satisfies(e -> {
-            assertThat(e.field()).isEqualTo("amount.[0]");
-            assertThat(e.message()).isEqualTo("invalid value");
-          });
-    }
-
-    @Test
-    @DisplayName("should return null path when cause is MismatchedInputException with empty path")
-    void shouldHandleMismatchedInputWithEmptyPath() {
-      // Given
-      var cause = mock(MismatchedInputException.class);
-      when(cause.getPath()).thenReturn(Collections.emptyList());
-      var exception = mock(HttpMessageNotReadableException.class);
-      when(exception.getCause()).thenReturn(cause);
-
-      // When
-      var response = handler.handleNotReadable(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().errors())
-          .hasSize(1)
-          .first()
-          .satisfies(e -> assertThat(e.field()).isEqualTo("null"));
-    }
-
-    @Test
-    @DisplayName("should return null path when cause is MismatchedInputException with null path")
-    void shouldHandleMismatchedInputWithNullPath() {
-      // Given
-      var cause = mock(MismatchedInputException.class);
-      when(cause.getPath()).thenReturn(null);
-      var exception = mock(HttpMessageNotReadableException.class);
-      when(exception.getCause()).thenReturn(cause);
-
-      // When
-      var response = handler.handleNotReadable(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().errors())
-          .hasSize(1)
-          .first()
-          .satisfies(e -> assertThat(e.field()).isEqualTo("null"));
-    }
-  }
-
-  @Nested
-  @DisplayName("ValidationException Handler")
-  class ValidationExceptionTests {
 
     @ParameterizedTest
-    @ValueSource(strings = {"Category ID must be set", "Unknown category with id: 123"})
-    @DisplayName("should handle ValidationException as 400 with the author-controlled message")
-    void shouldHandleValidation(String message) {
+    @ValueSource(strings = {"private argument", "database connection failed"})
+    void should_ReturnSanitized500_When_UnexpectedArgumentErrorOccurs(String message) {
       // Given
-      var exception = new ValidationException(message);
+      var ex = new IllegalArgumentException(message);
 
       // When
-      var response = handler.handleValidation(exception, webRequest);
+      var response = handler.handleUnexpected(ex, request);
 
       // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody())
-          .returns(message, Problem::detail)
-          .returns(400, Problem::status);
-    }
-  }
-
-  @Nested
-  @DisplayName("IllegalArgumentException Handler")
-  class IllegalArgumentExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"Invalid argument", "Invalid ID format", "Page number must be positive"})
-    @DisplayName("should handle IllegalArgumentException with various messages")
-    void shouldHandleIllegalArgument(String message) {
-      // Given
-      var exception = new IllegalArgumentException(message);
-
-      // When
-      var response = handler.handleIllegalArgument(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      var problem = response.getBody();
-      assertThat(problem)
-          .returns(HttpStatus.BAD_REQUEST.getReasonPhrase(), Problem::title)
-          .returns(400, Problem::status);
-    }
-  }
-
-  @Nested
-  @DisplayName("UnsupportedOperationException Handler")
-  class UnsupportedOperationExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {
-          "Operation not supported",
-          "Feature not implemented",
-          "This operation is not allowed"
-        })
-    @DisplayName("should handle UnsupportedOperationException with various messages")
-    void shouldHandleUnsupported(String message) {
-      // Given
-      var exception = new UnsupportedOperationException(message);
-
-      // When
-      var response = handler.handleUnsupported(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_IMPLEMENTED);
-      assertThat(response.getBody()).isNotNull();
-      var problem = response.getBody();
-      assertThat(problem)
-          .returns(HttpStatus.NOT_IMPLEMENTED.getReasonPhrase(), Problem::title)
-          .returns("Operation not supported", Problem::detail)
-          .returns(501, Problem::status);
-    }
-  }
-
-  @Nested
-  @DisplayName("DateTimeParseException Handler")
-  class DateTimeParseExceptionTests {
-
-    @Test
-    @DisplayName("should handle DateTimeParseException as 400 with the parsed string in the detail")
-    void shouldHandleDateTimeParse() {
-      // Given
-      var exception =
-          new DateTimeParseException("Text 'invalid' could not be parsed", "invalid", 0);
-
-      // When
-      var response = handler.handleDateTimeParse(exception, webRequest);
-
-      // Then
-      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody())
-          .returns(400, Problem::status)
-          .returns("Invalid date or time value: invalid", Problem::detail);
-    }
-  }
-
-  @Nested
-  @DisplayName("Request URI resolution")
-  class RequestUriTests {
-
-    @Test
-    @DisplayName("should return empty string when request is not a ServletWebRequest")
-    void shouldReturnEmptyUriForNonServletRequest() {
-      // Given — plain WebRequest mock, not a ServletWebRequest
-      var plainRequest = mock(WebRequest.class);
-      var exception = new NoSuchElementException("not found");
-
-      // When
-      var response = handler.handleNotFound(exception, plainRequest);
-
-      // Then
-      assertThat(response.getBody()).isNotNull();
-      assertThat(response.getBody().instance()).isEqualTo(URI.create(""));
-    }
-  }
-
-  @Nested
-  @DisplayName("Generic Exception Handler")
-  class GenericExceptionTests {
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = {"Unexpected error", "Something went wrong", "Database connection failed"})
-    @DisplayName("should handle generic Exception")
-    void shouldHandleGeneric(String message) {
-      // Given
-      var exception = new Exception(message);
-
-      // When
-      var response = handler.handleGeneric(exception, webRequest);
-
-      // Then
-      assertProblemResponse(response);
-      assertThat(response)
-          .returns(HttpStatus.INTERNAL_SERVER_ERROR, ResponseEntity::getStatusCode)
-          .extracting(HttpEntity::getBody)
-          .returns(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), Problem::title)
-          .returns("An unexpected error occurred", Problem::detail)
-          .returns(HttpStatus.INTERNAL_SERVER_ERROR.value(), Problem::status);
+      assertThat(assertProblem(response, HttpStatus.INTERNAL_SERVER_ERROR).getDetail())
+          .isEqualTo("An unexpected error occurred");
     }
   }
 }

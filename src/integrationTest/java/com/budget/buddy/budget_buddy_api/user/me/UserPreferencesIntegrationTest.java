@@ -3,6 +3,8 @@ package com.budget.buddy.budget_buddy_api.user.me;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
+import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
+import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +65,27 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
 
   @Nested
   class Update {
+    @Test
+    void should_Return400_When_CurrencyCodeIsUnknown() throws Exception {
+      // Given
+      var preferences = new UserPreferencesWrite("en", "ZZZ", "Europe/Tallinn");
+
+      // When
+      var result =
+          mvc.put()
+              .uri(URI)
+              .with(jwtForUser(userId))
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(json(preferences))
+              .exchange();
+
+      // Then
+      assertThat(result)
+          .hasStatus(HttpStatus.BAD_REQUEST)
+          .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+      assertThat(parseBody(result, Problem.class).errors())
+          .containsExactly(new FieldError("currency", "Invalid currency code"));
+    }
 
     @Test
     void should_StoreAndReturnPreferences() throws Exception {

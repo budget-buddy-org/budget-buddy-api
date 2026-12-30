@@ -75,6 +75,8 @@ endpoint).
 
 ### Error Handling
 
+- Keep MVC and domain mappings in `GlobalExceptionHandler`, which extends `ResponseEntityExceptionHandler`.
+  Override protected MVC handlers only for API-specific behavior. Preserve framework statuses and headers.
 - **RFC 9457 (Problem Details)**: All error responses must follow the Problem Details for HTTP APIs specification.
 - **Standardized Titles**: When `type` is `about:blank`, the `title` SHOULD be the same as the HTTP status phrase (
   e.g., "Bad Request" for 400).
@@ -121,9 +123,10 @@ endpoint).
 
 ### Code Patterns
 
-- **Problem Details Extension**: The base `Problem` class from `budget-buddy-contracts` includes an `errors` field for
-  field-level validation errors. Use it directly instead of extending it for common validation cases.
+- **Problem Details Extension**: Use Spring’s `ProblemDetail` with `setProperty("errors", errors)` for nonempty lists
+  of generated `FieldError` records. Check the serialized response against the generated `Problem` in MVC tests.
 - **Validation Handling**:
+    - Validate currency codes on transaction and preference write DTOs before MapStruct converts them. Use the generated constraints for format and `CurrencyValidator` for JDK currency recognition.
     - Bean Validation failures on request bodies/params surface as `MethodArgumentNotValidException` /
       `ConstraintViolationException` → field-level `errors[]`. Prefer `ex.getBindingResult().getFieldErrors()` and
       `ex.getConstraintViolations()` respectively.

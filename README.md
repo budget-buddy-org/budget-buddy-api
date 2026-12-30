@@ -165,7 +165,13 @@ or explicitly set to `null`. PATCH endpoints are not supported.
 The API uses standardized Problem Details for HTTP APIs (RFC 9457) for all error responses.
 When `type` is `about:blank`, the `title` field corresponds to the standard HTTP status phrase.
 
-For validation errors (`400 Bad Request`), the response is extended with an `errors` array containing field-level details:
+Invalid path or query parameter types return 400. Unsupported methods return 405 with an `Allow` header,
+and unsupported request content types return 415. The `instance` field contains the request path without the query string.
+
+Transaction and preference writes require a recognized uppercase ISO 4217 currency code. An unknown code
+returns 400 with a field error for `currency`.
+
+For field-level validation errors (`400 Bad Request`), the response is extended with an `errors` array containing field-level details:
 
 ```json
 {
