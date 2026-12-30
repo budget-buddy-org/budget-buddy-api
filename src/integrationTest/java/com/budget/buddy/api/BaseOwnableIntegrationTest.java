@@ -1,0 +1,21 @@
+package com.budget.buddy.api;
+
+import com.budget.buddy.api.user.UserRepository;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
+
+public abstract class BaseOwnableIntegrationTest extends BaseIntegrationTest {
+
+  private static final Supplier<String> RANDOM_OIDC_SUBJECT_SUPPLIER =
+      () -> "sub_" + UUID.randomUUID();
+  private static final Supplier<String> RANDOM_OIDC_ISSUER_SUPPLIER =
+      () -> "iss_" + UUID.randomUUID();
+
+  @Autowired protected UserRepository userRepository;
+
+  protected UUID upsertRandomUser() {
+    return userRepository.upsert(
+        UUID.randomUUID(), RANDOM_OIDC_SUBJECT_SUPPLIER.get(), RANDOM_OIDC_ISSUER_SUPPLIER.get());
+  }
+}

@@ -1,0 +1,111 @@
+package com.budget.buddy.api.base.validation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Path;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("FieldErrorFactory Tests")
+class FieldErrorFactoryTest {
+
+  @Nested
+  @DisplayName("from(ConstraintViolation)")
+  class ConstraintViolationTests {
+
+    @Mock private ConstraintViolation<?> violation;
+
+    @Mock private Path propertyPath;
+
+    @Test
+    @DisplayName("should map ConstraintViolation with property path to FieldError")
+    void shouldMapWithPropertyPath() {
+      // Given
+      when(violation.getPropertyPath()).thenReturn(propertyPath);
+      when(propertyPath.toString()).thenReturn("username");
+      when(violation.getMessage()).thenReturn("must not be blank");
+
+      // When
+      FieldError result = FieldErrorFactory.from(violation);
+
+      // Then
+      assertThat(result)
+          .returns("username", FieldError::field)
+          .returns("must not be blank", FieldError::message);
+    }
+
+    @Test
+    @DisplayName("should map ConstraintViolation with null property path to 'null' field")
+    void shouldMapWithNullPropertyPath() {
+      // Given
+      when(violation.getPropertyPath()).thenReturn(null);
+      when(violation.getMessage()).thenReturn("invalid");
+
+      // When
+      FieldError result = FieldErrorFactory.from(violation);
+
+      // Then
+      assertThat(result).returns("null", FieldError::field).returns("invalid", FieldError::message);
+    }
+
+    @Test
+    @DisplayName("should throw NullPointerException when violation is null")
+    void shouldThrowNpe() {
+      assertThatThrownBy(() -> FieldErrorFactory.from((ConstraintViolation<?>) null))
+          .isExactlyInstanceOf(NullPointerException.class);
+    }
+  }
+
+  @Nested
+  @DisplayName("from(org.springframework.validation.FieldError)")
+  class SpringFieldErrorTests {
+
+    @Test
+    @DisplayName("should map Spring FieldError to contract FieldError")
+    void shouldMapSpringFieldError() {
+      // Given
+      var springFieldError =
+          new org.springframework.validation.FieldError("user", "email", "invalid format");
+
+      // When
+      FieldError result = FieldErrorFactory.from(springFieldError);
+
+      // Then
+      assertThat(result)
+          .returns("email", FieldError::field)
+          .returns("invalid format", FieldError::message);
+    }
+
+    @Test
+    @DisplayName("should fall back to 'Invalid value' when defaultMessage is null")
+    void shouldFallBackToDefaultMessageWhenNull() {
+      // Given — Spring allows null defaultMessage via the 3-arg constructor
+      var springFieldError = new org.springframework.validation.FieldError("user", "email", null);
+
+      // When
+      FieldError result = FieldErrorFactory.from(springFieldError);
+
+      // Then
+      assertThat(result)
+          .returns("email", FieldError::field)
+          .returns("Invalid value", FieldError::message);
+    }
+
+    @Test
+    @DisplayName("should throw NullPointerException when fieldError is null")
+    void shouldThrowNpe() {
+      assertThatThrownBy(
+              () -> FieldErrorFactory.from((org.springframework.validation.FieldError) null))
+          .isExactlyInstanceOf(NullPointerException.class);
+    }
+  }
+}
