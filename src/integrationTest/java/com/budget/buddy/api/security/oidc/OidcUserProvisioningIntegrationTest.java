@@ -20,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -164,56 +163,52 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
   @Nested
   class InvalidTokens {
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "invalid JWT case {index}")
     @MethodSource("invalidTokens")
-    void should_RejectInvalidJwtBeforeProvisioning(
-        String scenario, String subject, String issuer, List<String> audiences, String clientId) {
+    void should_RejectInvalidJwtBeforeProvisioning(InvalidTokenCase invalidToken) {
       // Given
-      var token = signedJwt(subject, issuer, audiences, clientId);
+      var token =
+          signedJwt(
+              invalidToken.subject(),
+              invalidToken.issuer(),
+              invalidToken.audiences(),
+              invalidToken.clientId());
 
       // When
       var result = mvc.get().uri("/v1/categories").with(bearerToken(token)).exchange();
 
       // Then
       assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
-      if (subject != null) {
-        assertThat(findByOidcSubject(subject)).isEmpty();
+      if (invalidToken.subject() != null) {
+        assertThat(findByOidcSubject(invalidToken.subject())).isEmpty();
       }
     }
 
-    static Stream<Arguments> invalidTokens() {
+    static Stream<InvalidTokenCase> invalidTokens() {
       return Stream.of(
-          Arguments.of(
-              "unknown issuer",
+          new InvalidTokenCase(
               "invalid-issuer-" + UUID.randomUUID(),
               "https://untrusted.example.com",
               List.of("budget-buddy-api"),
               "web"),
-          Arguments.of(
-              "wrong audience",
+          new InvalidTokenCase(
               "invalid-audience-" + UUID.randomUUID(),
               "https://test-issuer.example.com",
               List.of("other-api"),
               "web"),
-          Arguments.of(
-              "wrong client",
+          new InvalidTokenCase(
               "invalid-client-" + UUID.randomUUID(),
               "https://test-issuer.example.com",
               List.of("budget-buddy-api"),
               "untrusted-client"),
-          Arguments.of(
-              "missing subject",
-              null,
-              "https://test-issuer.example.com",
-              List.of("budget-buddy-api"),
-              "web"),
-          Arguments.of(
-              "blank subject",
-              " ",
-              "https://test-issuer.example.com",
-              List.of("budget-buddy-api"),
-              "web"));
+          new InvalidTokenCase(
+              null, "https://test-issuer.example.com", List.of("budget-buddy-api"), "web"),
+          new InvalidTokenCase(
+              " ", "https://test-issuer.example.com", List.of("budget-buddy-api"), "web"));
     }
+
+    private record InvalidTokenCase(
+        String subject, String issuer, List<String> audiences, String clientId) {}
   }
 
   @Test
