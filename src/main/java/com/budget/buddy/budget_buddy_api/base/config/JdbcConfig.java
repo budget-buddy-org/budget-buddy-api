@@ -34,7 +34,6 @@ public class JdbcConfig {
   public JdbcCustomConversions jdbcCustomConversions() {
     var converters =
         List.of(
-            new CustomConverters.CurrencyReadingConverter(),
             new CustomConverters.CurrencyWritingConverter(),
             new CustomConverters.TimestampToOffsetDateTimeConverter(),
             new CustomConverters.TransactionTypeWritingConverter());
@@ -44,15 +43,6 @@ public class JdbcConfig {
 
   @NoArgsConstructor(access = AccessLevel.PRIVATE)
   static class CustomConverters {
-
-    @ReadingConverter
-    static class CurrencyReadingConverter implements Converter<String, Currency> {
-
-      @Override
-      public Currency convert(String source) {
-        return Currency.getInstance(source);
-      }
-    }
 
     @WritingConverter
     static class CurrencyWritingConverter implements Converter<Currency, String> {

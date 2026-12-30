@@ -177,15 +177,19 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
 
     @Test
     void should_ReturnTransaction_When_Owner() throws Exception {
+      // Given
       var created = createTransaction(userId, userCategoryId);
 
+      // When
       var result =
           mvc.get().uri("/v1/transactions/{id}", created.id()).with(jwtForUser(userId)).exchange();
 
+      // Then
       assertThat(result).hasStatus(HttpStatus.OK);
-      var transaction = parseBody(result, Transaction.class);
-      assertThat(transaction.id()).isEqualTo(created.id());
-      assertThat(transaction.amount()).isEqualTo(1000);
+      assertThat(parseBody(result, Transaction.class))
+          .returns(created.id(), Transaction::id)
+          .returns(1000L, Transaction::amount)
+          .returns(EUR, Transaction::currency);
     }
 
     @Test

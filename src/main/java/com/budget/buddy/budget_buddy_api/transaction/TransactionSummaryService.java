@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +73,12 @@ public class TransactionSummaryService {
     }
 
     var byMonth =
-        repository.getTrend(ownerIdProvider.get(), from.atDay(1), to.atEndOfMonth(), currency);
+        repository
+            .getTrend(ownerIdProvider.get(), from.atDay(1), to.atEndOfMonth(), currency)
+            .stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    bucket -> YearMonth.from(bucket.monthStart()), TransactionTrendBucket::row));
 
     List<MonthlySummary> out = new ArrayList<>((int) span);
     for (var ym = from; !ym.isAfter(to); ym = ym.plusMonths(1)) {

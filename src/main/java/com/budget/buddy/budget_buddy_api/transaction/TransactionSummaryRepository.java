@@ -1,44 +1,15 @@
 package com.budget.buddy.budget_buddy_api.transaction;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.Currency;
-import java.util.Map;
+import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.data.repository.Repository;
 
-/**
- * Aggregates over the {@code transactions} table for the authenticated user. Issues raw SQL via
- * {@link JdbcClient} so the database does the per-currency, per-type aggregation in a single
- * round-trip; callers receive value-object rows ready for mapping to API DTOs.
- */
-@Repository
-public class TransactionSummaryRepository {
+public interface TransactionSummaryRepository extends Repository<TransactionEntity, UUID> {
 
-  private static final String OWNER_ID = "ownerId";
-  private static final String CURRENCY = "currency";
-  private static final String RANGE_START = "rangeStart";
-  private static final String RANGE_END = "rangeEnd";
-
-  private static final RowMapper<TransactionSummaryRow> SUMMARY_ROW_MAPPER =
-      (rs, _) ->
-          new TransactionSummaryRow(
-              rs.getLong("income"),
-              rs.getLong("expense"),
-              rs.getInt("income_count"),
-              rs.getInt("expense_count"),
-              rs.getInt("excluded_count"));
-
-  private static final RowMapper<TransactionTrendBucket> TREND_BUCKET_ROW_MAPPER =
-      (rs, rowNum) ->
-          new TransactionTrendBucket(
-              YearMonth.from(rs.getDate("month_start").toLocalDate()),
-              SUMMARY_ROW_MAPPER.mapRow(rs, rowNum));
-
-  private static final String SUMMARY_SQL =
+  @Query(
       """
       SELECT
           COALESCE(SUM(amount) FILTER (WHERE currency = :currency AND type = 'INCOME'),  0) AS income,
@@ -49,9 +20,11 @@ public class TransactionSummaryRepository {
       FROM transactions
       WHERE owner_id = :ownerId
         AND date BETWEEN :rangeStart AND :rangeEnd
-      """;
+      """)
+  TransactionSummaryRow getSummary(
+      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency);
 
-  private static final String TREND_SQL =
+  @Query(
       """
       SELECT
           date_trunc('month', date)::date                                                   AS month_start,
@@ -64,50 +37,7 @@ public class TransactionSummaryRepository {
       WHERE owner_id = :ownerId
         AND date BETWEEN :rangeStart AND :rangeEnd
       GROUP BY 1
-      """;
-
-  private final JdbcClient jdbcClient;
-
-  public TransactionSummaryRepository(JdbcClient jdbcClient) {
-    this.jdbcClient = jdbcClient;
-  }
-
-  /**
-   * Aggregate transactions across the inclusive {@code [rangeStart, rangeEnd]} date window into a
-   * single row of income / expense totals and counts, scoped to the authenticated owner.
-   * Transactions in other currencies are tallied into {@code excludedCount}.
-   */
-  public TransactionSummaryRow getSummary(
-      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency) {
-
-    return jdbcClient
-        .sql(SUMMARY_SQL)
-        .param(OWNER_ID, ownerId)
-        .param(RANGE_START, rangeStart)
-        .param(RANGE_END, rangeEnd)
-        .param(CURRENCY, currency.getCurrencyCode())
-        .query(SUMMARY_ROW_MAPPER)
-        .single();
-  }
-
-  /**
-   * Aggregate transactions per calendar month across the range. Months with no matching
-   * transactions are absent from the result; callers are responsible for zero-filling so the
-   * response array length matches the requested range.
-   */
-  public Map<YearMonth, TransactionSummaryRow> getTrend(
-      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency) {
-
-    return jdbcClient
-        .sql(TREND_SQL)
-        .param(OWNER_ID, ownerId)
-        .param(RANGE_START, rangeStart)
-        .param(RANGE_END, rangeEnd)
-        .param(CURRENCY, currency.getCurrencyCode())
-        .query(TREND_BUCKET_ROW_MAPPER)
-        .stream()
-        .collect(
-            Collectors.toUnmodifiableMap(
-                TransactionTrendBucket::month, TransactionTrendBucket::row));
-  }
+      """)
+  List<TransactionTrendBucket> getTrend(
+      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency);
 }

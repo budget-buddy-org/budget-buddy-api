@@ -191,8 +191,8 @@ to override it. Refresh `gradle.lockfile` before implementing the regenerated in
   use Java property names (e.g. `"createdAt"`) in `Sort.by(...)` and let Spring Data JDBC map them to column names.
 - **Optimistic locking** via the `@Version` field inherited from `BaseEntity`; **auditing**
   (`createdAt`/`updatedAt`) is automatic — never set these by hand.
-- **Custom type conversion** lives in `JdbcConfig.jdbcCustomConversions()` (e.g. `Currency`, Postgres enums,
-  timestamp→`OffsetDateTime`). Register new converters there.
+- **Custom type conversion** lives in `JdbcConfig.jdbcCustomConversions()`. The currency writer marks
+  `Currency` as a simple JDBC value and writes the ISO code. Spring handles string-to-currency reads.
 
 ### Database Migrations (Liquibase)
 
@@ -221,20 +221,12 @@ build gate** — keep the build simple and rely on the IDE plus the conventions 
 - **Framework-initialised fields**: Spring Data JDBC populates `@Column`-mapped entity fields after construction, so a
   no-arg constructor legitimately leaves them unset — that's expected and needs no annotation gymnastics.
 
-### Raw SQL Repositories (`JdbcClient`)
+### Summary queries
 
-When a query is too dynamic or aggregate-heavy for Spring Data JDBC, drop down to `JdbcClient` with text-block SQL.
-Examples: `TransactionSummaryRepository`, `CategorySummaryRepository`. Conventions:
-
-- **Named parameters as constants**: lift each `:bindingName` into a `private static final String` constant. The
-  constant is used in both the SQL literal and the `.param(NAME, value)` call so renames stay in sync.
-- **Extract `RowMapper`s**: declare each `RowMapper<T>` as a `private static final` field rather than inline lambdas.
-  Reuse mappers when one row type is built from another (e.g. a bucketed mapper delegating to a per-row mapper via
-  `mapRow`).
-- **Result alias literals**: SELECT-list aliases (e.g. `AS income_count`) stay literal — they're query-local artifacts,
-  not part of the persistent schema.
-- **Stream over list**: prefer `.query(mapper).stream().collect(...)` over `.list().stream()` to avoid materializing an
-  intermediate list when collecting to a different shape (e.g. `Map`).
-- **Return value objects**: repositories return small `record`s (e.g. `TransactionSummaryRow`,
-  `TransactionTrendBucket`), not API DTOs. The service layer maps to contract types and handles cross-row concerns like
-  zero-filling missing buckets.
+- Use Spring Data JDBC `@Query` with typed parameters for fixed aggregate SQL. Bind `Currency` directly
+  and scope each query to the authenticated owner.
+- Match SQL aliases to record components using snake case. Use `@Embedded` to reuse a group of columns
+  such as the totals in `TransactionTrendBucket`.
+- Map rows to API types in services. The trend service indexes rows by `YearMonth` and fills missing months.
+- Reserve `JdbcClient` for queries that need manual binding or mapping. Its direct parameters bypass
+  Spring Data JDBC custom conversions.
