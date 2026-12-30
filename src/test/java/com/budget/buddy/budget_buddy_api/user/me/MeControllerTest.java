@@ -10,6 +10,7 @@ import com.budget.buddy.budget_buddy_api.user.me.preferences.UserPreferencesServ
 import com.budget.buddy.budget_buddy_contracts.generated.model.ClientSettingsWrite;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import java.util.Currency;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -119,7 +120,7 @@ class MeControllerTest {
 
     @Test
     void should_DelegateUpdateAndReturn200() {
-      var write = new UserPreferencesWrite("de", "EUR", "Europe/Berlin");
+      var write = new UserPreferencesWrite("de", Currency.getInstance("EUR"), "Europe/Berlin");
       var updated = new UserPreferences("de", null, null);
       when(preferencesService.update(write)).thenReturn(updated);
 

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import java.util.Currency;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,7 +56,7 @@ class UserPreferencesServiceTest {
     @Test
     void should_ReturnHttpDerivedDefaults_When_NoRowExists() {
       // Given
-      var defaults = new UserPreferences("en", "USD", "America/New_York");
+      var defaults = new UserPreferences("en", Currency.getInstance("USD"), "America/New_York");
       when(repository.findByOwnerId(userId)).thenReturn(Optional.empty());
       when(defaultsProvider.get()).thenReturn(defaults);
 
@@ -71,7 +72,7 @@ class UserPreferencesServiceTest {
     @Test
     void should_CreateRowScopedToCurrentUser_When_NoneExists() {
       // Given
-      var write = new UserPreferencesWrite("de", "USD", "Europe/Berlin");
+      var write = new UserPreferencesWrite("de", Currency.getInstance("USD"), "Europe/Berlin");
       var model = new UserPreferences(null, null, null);
       var fresh = new UserPreferencesEntity();
       when(repository.findByOwnerId(userId)).thenReturn(Optional.empty());
@@ -95,7 +96,7 @@ class UserPreferencesServiceTest {
     @Test
     void should_UpdateExistingRow_When_AlreadyStored() {
       // Given
-      var write = new UserPreferencesWrite("de", "USD", "Europe/Berlin");
+      var write = new UserPreferencesWrite("de", Currency.getInstance("USD"), "Europe/Berlin");
       var existing = new UserPreferencesEntity();
       existing.setOwnerId(userId);
       when(repository.findByOwnerId(userId)).thenReturn(Optional.of(existing));

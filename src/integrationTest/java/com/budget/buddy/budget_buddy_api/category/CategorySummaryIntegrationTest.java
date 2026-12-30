@@ -10,6 +10,7 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Currency;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +53,8 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
       TransactionType type,
       String currency,
       LocalDate date) {
-    var body = new TransactionWrite(categoryId, amount, type, currency, date, null);
+    var body =
+        new TransactionWrite(categoryId, amount, type, Currency.getInstance(currency), date, null);
     mvc.post()
         .uri("/v1/transactions")
         .with(jwtForUser(ownerId))
@@ -89,7 +91,7 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
       var summary = getSummary(userId);
 
       assertThat(summary.month()).isEqualTo("2026-03");
-      assertThat(summary.currency()).isEqualTo("EUR");
+      assertThat(summary.currency()).isEqualTo(Currency.getInstance("EUR"));
       assertThat(summary.items()).hasSize(1);
       var row = summary.items().getFirst();
       assertThat(row.categoryId()).isEqualTo(catId);
@@ -279,6 +281,7 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
           Named.of("Invalid Month format", "/v1/categories/summary?month=2026-13&currency=EUR"),
           Named.of("Missing Month", "/v1/categories/summary?currency=EUR"),
           Named.of("Currency too long", "/v1/categories/summary?month=2026-03&currency=EURO"),
+          Named.of("Unknown currency", "/v1/categories/summary?month=2026-03&currency=ZZZ"),
           Named.of("Missing Currency", "/v1/categories/summary?month=2026-03"));
     }
   }

@@ -7,9 +7,13 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
+import java.util.Currency;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
@@ -21,7 +25,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
   private String otherUserId;
 
   private UserPreferencesWrite validPreferences() {
-    return new UserPreferencesWrite("en", "EUR", "Europe/Tallinn");
+    return new UserPreferencesWrite("en", Currency.getInstance("EUR"), "Europe/Tallinn");
   }
 
   @BeforeEach
@@ -41,7 +45,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
       assertThat(result).hasStatus(HttpStatus.OK);
       var body = parseBody(result, UserPreferences.class);
       assertThat(body.language()).isEqualTo("en");
-      assertThat(body.currency()).isEqualTo("USD");
+      assertThat(body.currency()).isEqualTo(Currency.getInstance("USD"));
     }
 
     @Test
@@ -51,7 +55,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
       assertThat(result).hasStatus(HttpStatus.OK);
       var body = parseBody(result, UserPreferences.class);
       assertThat(body.language()).as("no headers → default language").isEqualTo("en");
-      assertThat(body.currency()).isEqualTo("USD");
+      assertThat(body.currency()).isEqualTo(Currency.getInstance("USD"));
       assertThat(body.timezone()).isEqualTo("UTC");
     }
 
@@ -65,10 +69,11 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
 
   @Nested
   class Update {
-    @Test
-    void should_Return400_When_CurrencyCodeIsUnknown() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"ZZZ", "euro", "usd"})
+    void should_Return400_When_CurrencyCodeIsInvalid(String code) throws Exception {
       // Given
-      var preferences = new UserPreferencesWrite("en", "ZZZ", "Europe/Tallinn");
+      var preferences = Map.of("language", "en", "currency", code, "timezone", "Europe/Tallinn");
 
       // When
       var result =
@@ -84,7 +89,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
           .hasStatus(HttpStatus.BAD_REQUEST)
           .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
       assertThat(parseBody(result, Problem.class).errors())
-          .containsExactly(new FieldError("currency", "Invalid currency code"));
+          .containsExactly(new FieldError("currency", "invalid value"));
     }
 
     @Test
@@ -100,7 +105,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
       assertThat(result).hasStatus(HttpStatus.OK);
       assertThat(parseBody(result, UserPreferences.class))
           .returns("en", UserPreferences::language)
-          .returns("EUR", UserPreferences::currency)
+          .returns(Currency.getInstance("EUR"), UserPreferences::currency)
           .returns("Europe/Tallinn", UserPreferences::timezone);
     }
 
@@ -117,7 +122,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
 
       assertThat(parseBody(result, UserPreferences.class))
           .returns("en", UserPreferences::language)
-          .returns("EUR", UserPreferences::currency);
+          .returns(Currency.getInstance("EUR"), UserPreferences::currency);
     }
 
     @Test
@@ -133,27 +138,15 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
           .uri(URI)
           .with(jwtForUser(userId))
           .contentType(MediaType.APPLICATION_JSON)
-          .content(json(new UserPreferencesWrite("de", "USD", "Europe/Berlin")))
+          .content(
+              json(new UserPreferencesWrite("de", Currency.getInstance("USD"), "Europe/Berlin")))
           .exchange();
 
       var result = mvc.get().uri(URI).with(jwtForUser(userId)).exchange();
       assertThat(parseBody(result, UserPreferences.class))
           .returns("de", UserPreferences::language)
-          .returns("USD", UserPreferences::currency)
+          .returns(Currency.getInstance("USD"), UserPreferences::currency)
           .returns("Europe/Berlin", UserPreferences::timezone);
-    }
-
-    @Test
-    void should_Return400_When_CurrencyMalformed() throws Exception {
-      var result =
-          mvc.put()
-              .uri(URI)
-              .with(jwtForUser(userId))
-              .contentType(MediaType.APPLICATION_JSON)
-              .content(json(new UserPreferencesWrite("en", "euro", "Europe/Tallinn")))
-              .exchange();
-
-      assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().hasPath("$.errors[0].field");
     }
 
     @Test
@@ -170,7 +163,7 @@ class UserPreferencesIntegrationTest extends BaseMvcIntegrationTest {
       var preferences = parseBody(result, UserPreferences.class);
       assertThat(preferences.currency())
           .as("another user's stored preferences are not visible")
-          .isEqualTo("USD");
+          .isEqualTo(Currency.getInstance("USD"));
       assertThat(preferences.language()).isEqualTo("en");
       assertThat(preferences.timezone()).isEqualTo("UTC");
     }

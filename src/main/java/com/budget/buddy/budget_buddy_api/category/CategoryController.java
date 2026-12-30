@@ -7,6 +7,7 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingS
 import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
 import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedCategories;
 import java.net.URI;
+import java.util.Currency;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -53,7 +54,7 @@ public class CategoryController
 
   @Override
   public ResponseEntity<CategorySpendingSummary> getCategoriesSummary(
-      String month, String currency) {
+      String month, Currency currency) {
     return ResponseEntity.ok(summaryService.getSummary(month, currency));
   }
 

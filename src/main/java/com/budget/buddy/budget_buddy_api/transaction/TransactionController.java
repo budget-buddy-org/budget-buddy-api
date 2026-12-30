@@ -1,7 +1,6 @@
 package com.budget.buddy.budget_buddy_api.transaction;
 
 import com.budget.buddy.budget_buddy_api.base.crudl.base.BaseEntityController;
-import com.budget.buddy.budget_buddy_api.base.validation.CurrencyValidator;
 import com.budget.buddy.budget_buddy_contracts.generated.api.TransactionsApi;
 import com.budget.buddy.budget_buddy_contracts.generated.model.MonthlySummary;
 import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
@@ -10,6 +9,7 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -18,8 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Transaction controller for CRUDL operations on transactions. */
@@ -45,19 +43,14 @@ public class TransactionController
     this.summaryService = summaryService;
   }
 
-  @InitBinder
-  void initBinder(WebDataBinder binder) {
-    CurrencyValidator.register(binder, TransactionWrite.class, TransactionWrite::currency);
-  }
-
   @Override
-  public ResponseEntity<MonthlySummary> getTransactionsSummary(String month, String currency) {
+  public ResponseEntity<MonthlySummary> getTransactionsSummary(String month, Currency currency) {
     return ResponseEntity.ok(summaryService.getSummary(month, currency));
   }
 
   @Override
   public ResponseEntity<List<MonthlySummary>> getTransactionsSummaryTrend(
-      String from, String to, String currency) {
+      String from, String to, Currency currency) {
     return ResponseEntity.ok(summaryService.getTrend(from, to, currency));
   }
 

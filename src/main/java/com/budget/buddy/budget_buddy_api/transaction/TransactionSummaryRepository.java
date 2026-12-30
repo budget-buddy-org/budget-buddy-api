@@ -2,6 +2,7 @@ package com.budget.buddy.budget_buddy_api.transaction;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Currency;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -77,14 +78,14 @@ public class TransactionSummaryRepository {
    * Transactions in other currencies are tallied into {@code excludedCount}.
    */
   public TransactionSummaryRow getSummary(
-      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, String currency) {
+      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency) {
 
     return jdbcClient
         .sql(SUMMARY_SQL)
         .param(OWNER_ID, ownerId)
         .param(RANGE_START, rangeStart)
         .param(RANGE_END, rangeEnd)
-        .param(CURRENCY, currency)
+        .param(CURRENCY, currency.getCurrencyCode())
         .query(SUMMARY_ROW_MAPPER)
         .single();
   }
@@ -95,14 +96,14 @@ public class TransactionSummaryRepository {
    * response array length matches the requested range.
    */
   public Map<YearMonth, TransactionSummaryRow> getTrend(
-      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, String currency) {
+      UUID ownerId, LocalDate rangeStart, LocalDate rangeEnd, Currency currency) {
 
     return jdbcClient
         .sql(TREND_SQL)
         .param(OWNER_ID, ownerId)
         .param(RANGE_START, rangeStart)
         .param(RANGE_END, rangeEnd)
-        .param(CURRENCY, currency)
+        .param(CURRENCY, currency.getCurrencyCode())
         .query(TREND_BUCKET_ROW_MAPPER)
         .stream()
         .collect(

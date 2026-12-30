@@ -4,6 +4,7 @@ import com.budget.buddy.budget_buddy_api.base.crudl.ownable.OwnerIdProvider;
 import com.budget.buddy.budget_buddy_contracts.generated.model.CategorySpendingSummary;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.util.Currency;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class CategorySummaryService {
   private final CategorySummaryMapper mapper;
   private final OwnerIdProvider<UUID> ownerIdProvider;
 
-  public CategorySpendingSummary getSummary(String month, String currency) {
+  public CategorySpendingSummary getSummary(String month, Currency currency) {
     var yearMonth = YearMonth.parse(month, YEAR_MONTH_FORMAT);
     var start = yearMonth.atDay(1);
     var end = yearMonth.atEndOfMonth();

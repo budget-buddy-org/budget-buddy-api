@@ -12,6 +12,7 @@ import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferences;
 import com.budget.buddy.budget_buddy_contracts.generated.model.UserPreferencesWrite;
 import java.time.LocalDate;
+import java.util.Currency;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -49,7 +50,7 @@ class MeDeleteCurrentUserIntegrationTest extends BaseMvcIntegrationTest {
                     categoryId,
                     500L,
                     TransactionType.EXPENSE,
-                    "EUR",
+                    Currency.getInstance("EUR"),
                     LocalDate.of(2026, 1, 1),
                     null)))
         .exchange();
@@ -61,7 +62,8 @@ class MeDeleteCurrentUserIntegrationTest extends BaseMvcIntegrationTest {
             .uri(PREFERENCES_URI)
             .with(jwtForUser(ownerId))
             .contentType(MediaType.APPLICATION_JSON)
-            .content(json(new UserPreferencesWrite("en", "EUR", "Europe/Tallinn")))
+            .content(
+                json(new UserPreferencesWrite("en", Currency.getInstance("EUR"), "Europe/Tallinn")))
             .exchange();
     assertThat(result).hasStatus(HttpStatus.OK);
   }
@@ -114,7 +116,7 @@ class MeDeleteCurrentUserIntegrationTest extends BaseMvcIntegrationTest {
               UserPreferences.class);
       assertThat(prefs)
           .as("re-provisioned account preferences")
-          .isEqualTo(new UserPreferences("en", "USD", "UTC"));
+          .isEqualTo(new UserPreferences("en", Currency.getInstance("USD"), "UTC"));
     }
 
     @Test
@@ -129,7 +131,9 @@ class MeDeleteCurrentUserIntegrationTest extends BaseMvcIntegrationTest {
           parseBody(
               mvc.get().uri(PREFERENCES_URI).with(jwtForUser(otherUserId)).exchange(),
               UserPreferences.class);
-      assertThat(prefs.currency()).as("other user's preferences untouched").isEqualTo("EUR");
+      assertThat(prefs.currency())
+          .as("other user's preferences untouched")
+          .isEqualTo(Currency.getInstance("EUR"));
     }
 
     @Test

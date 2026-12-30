@@ -7,6 +7,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,7 @@ public class TransactionSummaryService {
    * @param currency ISO 4217 currency code; only matching transactions contribute to totals
    * @throws ValidationException if {@code month} is not a valid {@code YYYY-MM} value
    */
-  public MonthlySummary getSummary(String month, String currency) {
+  public MonthlySummary getSummary(String month, Currency currency) {
     var yearMonth = parseMonth(month, "month");
     var row =
         repository.getSummary(
@@ -58,7 +59,7 @@ public class TransactionSummaryService {
    * @throws ValidationException if either bound is malformed, {@code fromMonth} is after {@code
    *     toMonth}, or the span exceeds {@link #MAX_RANGE_MONTHS}
    */
-  public List<MonthlySummary> getTrend(String fromMonth, String toMonth, String currency) {
+  public List<MonthlySummary> getTrend(String fromMonth, String toMonth, Currency currency) {
     var from = parseMonth(fromMonth, "from");
     var to = parseMonth(toMonth, "to");
     if (from.isAfter(to)) {
@@ -81,7 +82,7 @@ public class TransactionSummaryService {
   }
 
   private static MonthlySummary toMonthlySummary(
-      YearMonth ym, String currency, TransactionSummaryRow row) {
+      YearMonth ym, Currency currency, TransactionSummaryRow row) {
     return new MonthlySummary(
         ym.toString(),
         currency,
