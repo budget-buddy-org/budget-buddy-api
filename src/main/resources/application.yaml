@@ -1,6 +1,10 @@
 spring:
   application:
     name: budget-buddy-api
+  cache:
+    cache-names: [localUserIds, jwks]
+    caffeine:
+      spec: expireAfterWrite=1h
   jackson:
     deserialization:
       fail-on-unknown-properties: true

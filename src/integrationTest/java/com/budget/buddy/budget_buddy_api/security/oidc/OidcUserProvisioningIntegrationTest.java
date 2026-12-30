@@ -1,26 +1,33 @@
 package com.budget.buddy.budget_buddy_api.security.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
 import com.budget.buddy.budget_buddy_api.user.UserEntity;
+import com.budget.buddy.budget_buddy_api.user.UserRepository;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @DisplayName("OIDC User Provisioning Integration Tests")
 class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
 
   @Autowired private JdbcClient jdbcClient;
+  @MockitoSpyBean private UserRepository users;
 
   @Test
   @DisplayName("should provision a new user on first authenticated request")
@@ -40,24 +47,40 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     assertThat(user.get().getOidcSubject()).isEqualTo(oidcSubject);
   }
 
-  @Test
-  @DisplayName("should reuse existing user on subsequent requests")
-  void shouldReuseExistingUserOnSubsequentRequests() {
-    var oidcSubject = "test-sub-" + UUID.randomUUID();
+  @Nested
+  class CachedIdentity {
+    @Test
+    void should_UpsertOnlyOnce_When_SubjectAndIssuerRepeat() {
+      // Given
+      var subject = createTestUser();
 
-    // First request — provisions the user
-    mvc.get().uri("/v1/categories").with(jwtForUser(oidcSubject)).exchange();
+      // When
+      var first = mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange();
+      var second = mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange();
 
-    var firstUser = findByOidcSubject(oidcSubject);
-    assertThat(firstUser).isPresent();
-    var userId = firstUser.get().getId();
+      // Then
+      assertThat(first).hasStatus(HttpStatus.OK);
+      assertThat(second).hasStatus(HttpStatus.OK);
+      verify(users).upsert(any(), eq(subject), any());
+    }
 
-    // Second request — should reuse the same user
-    mvc.get().uri("/v1/categories").with(jwtForUser(oidcSubject)).exchange();
+    @Test
+    void should_ProvisionNewIdentity_When_DeletedUserReturns() {
+      // Given
+      var subject = createTestUser();
+      assertThat(mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange())
+          .hasStatus(HttpStatus.OK);
+      var originalId = findByOidcSubject(subject).orElseThrow().getId();
 
-    var secondUser = findByOidcSubject(oidcSubject);
-    assertThat(secondUser).isPresent();
-    assertThat(secondUser.get().getId()).isEqualTo(userId);
+      // When
+      var deletion = mvc.delete().uri("/v1/users/me").with(jwtForUser(subject)).exchange();
+      var subsequent = mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange();
+
+      // Then
+      assertThat(deletion).hasStatus(HttpStatus.NO_CONTENT);
+      assertThat(subsequent).hasStatus(HttpStatus.OK);
+      assertThat(findByOidcSubject(subject).orElseThrow().getId()).isNotEqualTo(originalId);
+    }
   }
 
   @Test

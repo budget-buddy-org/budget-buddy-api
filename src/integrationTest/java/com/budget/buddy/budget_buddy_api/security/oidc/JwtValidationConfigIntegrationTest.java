@@ -1,15 +1,23 @@
 package com.budget.buddy.budget_buddy_api.security.oidc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.budget.buddy.budget_buddy_api.BaseIntegrationTest;
 import com.budget.buddy.budget_buddy_api.base.config.CacheConfig;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.core.env.Environment;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder;
 
 /**
  * Verifies that JWT validation properties are correctly loaded.
@@ -47,20 +55,31 @@ class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {
         .isNotBlank();
   }
 
-  @Test
-  @DisplayName("should register the jwks cache so NimbusJwtDecoder can avoid NoOpCache")
-  void shouldRegisterJwksCache() {
-    assertThat(cacheManager.getCache(CacheConfig.JWKS))
-        .as("jwks cache must be registered so the JWT decoder can cache the JWKS response")
-        .isNotNull();
-  }
+  @Nested
+  class Caching {
+    @ParameterizedTest
+    @ValueSource(strings = {CacheConfig.LOCAL_USER_IDS, CacheConfig.JWKS})
+    void should_ExpireAfterOneHour_When_CacheIsConfigured(String name) {
+      // Given
+      var cache = cacheManager.getCache(name);
 
-  @Test
-  @DisplayName("should expose a JwkSetUriJwtDecoderBuilderCustomizer that attaches the jwks cache")
-  void shouldExposeJwkSetUriJwtDecoderBuilderCustomizer() {
-    assertThat(jwkSetUriJwtDecoderBuilderCustomizer)
-        .as(
-            "the cache customizer bean must be present so Spring Boot applies it when building the NimbusJwtDecoder")
-        .isNotNull();
+      // When
+      var policy = ((CaffeineCache) cache).getNativeCache().policy().expireAfterWrite();
+
+      // Then
+      assertThat(policy.orElseThrow().getExpiresAfter()).isEqualTo(Duration.ofHours(1));
+    }
+
+    @Test
+    void should_AttachJwksCache_When_CustomizingDecoder() {
+      // Given
+      var builder = mock(JwkSetUriJwtDecoderBuilder.class);
+
+      // When
+      jwkSetUriJwtDecoderBuilderCustomizer.customize(builder);
+
+      // Then
+      verify(builder).cache(cacheManager.getCache(CacheConfig.JWKS));
+    }
   }
 }
