@@ -22,10 +22,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -44,6 +46,11 @@ public class SecurityConfig {
   @Bean
   OAuth2TokenValidator<Jwt> allowedClient(Clients clients) {
     return new JwtClaimValidator<>(CLIENT_ID, clients.allowedClientIds()::contains);
+  }
+
+  @Bean
+  OAuth2TokenValidator<Jwt> nonBlankSubject() {
+    return new JwtClaimValidator<String>(JwtClaimNames.SUB, StringUtils::hasText);
   }
 
   @Bean

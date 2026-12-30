@@ -3,7 +3,6 @@ package com.budget.buddy.api.security.oidc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.budget.buddy.api.user.UserService;
@@ -19,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.Jwt.Builder;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 
 @DisplayName("OIDC Local User Principal Converter Unit Tests")
@@ -72,42 +70,6 @@ class OidcLocalUserPrincipalConverterTest {
     }
 
     @Test
-    void should_RejectMissingSubjectBeforeProvisioning() {
-      // Given
-      var jwt = JwtTestData.jwt(null, "https://issuer.example.com").build();
-
-      // When / Then
-      assertThatThrownBy(() -> converter.convert(jwt))
-          .isInstanceOf(InvalidBearerTokenException.class)
-          .hasMessageContaining("sub");
-      verifyNoInteractions(userService);
-    }
-
-    @Test
-    void should_RejectBlankSubjectBeforeProvisioning() {
-      // Given
-      var jwt = JwtTestData.jwt("  ", "https://issuer.example.com").build();
-
-      // When / Then
-      assertThatThrownBy(() -> converter.convert(jwt))
-          .isInstanceOf(InvalidBearerTokenException.class)
-          .hasMessageContaining("sub");
-      verifyNoInteractions(userService);
-    }
-
-    @Test
-    void should_RejectMissingIssuerBeforeProvisioning() {
-      // Given
-      var jwt = JwtTestData.jwt("user-123", null).build();
-
-      // When / Then
-      assertThatThrownBy(() -> converter.convert(jwt))
-          .isInstanceOf(InvalidBearerTokenException.class)
-          .hasMessageContaining("iss");
-      verifyNoInteractions(userService);
-    }
-
-    @Test
     void should_PropagateProvisioningFailureWithoutTreatingItAsInvalidToken() {
       // Given
       var subject = "user-123";
@@ -125,18 +87,12 @@ class OidcLocalUserPrincipalConverterTest {
   private static final class JwtTestData {
 
     private static Builder jwt(String subject, String issuer) {
-      var builder =
-          Jwt.withTokenValue("test-token")
-              .header("alg", "RS256")
-              .issuedAt(Instant.parse("2026-06-13T10:00:00Z"))
-              .expiresAt(Instant.parse("2026-06-13T10:05:00Z"));
-      if (subject != null) {
-        builder.subject(subject);
-      }
-      if (issuer != null) {
-        builder.issuer(issuer);
-      }
-      return builder;
+      return Jwt.withTokenValue("test-token")
+          .header("alg", "RS256")
+          .subject(subject)
+          .issuer(issuer)
+          .issuedAt(Instant.parse("2026-06-13T10:00:00Z"))
+          .expiresAt(Instant.parse("2026-06-13T10:05:00Z"));
     }
   }
 }

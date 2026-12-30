@@ -51,7 +51,8 @@ public class TestJwtConfiguration {
   @Bean
   JwtDecoder integrationTestJwtDecoder(
       @Qualifier("integrationTestRsaKey") RSAKey integrationTestRsaKey,
-      @Qualifier("allowedClient") OAuth2TokenValidator<Jwt> allowedClient)
+      @Qualifier("allowedClient") OAuth2TokenValidator<Jwt> allowedClient,
+      @Qualifier("nonBlankSubject") OAuth2TokenValidator<Jwt> nonBlankSubject)
       throws JOSEException {
     var decoder = NimbusJwtDecoder.withPublicKey(integrationTestRsaKey.toRSAPublicKey()).build();
     var issuerValidator =
@@ -61,7 +62,11 @@ public class TestJwtConfiguration {
             JwtClaimNames.AUD, audiences -> audiences != null && audiences.contains(TEST_AUDIENCE));
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(
-            JwtValidators.createDefault(), issuerValidator, audienceValidator, allowedClient));
+            JwtValidators.createDefault(),
+            issuerValidator,
+            audienceValidator,
+            allowedClient,
+            nonBlankSubject));
     return decoder;
   }
 }
