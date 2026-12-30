@@ -1,22 +1,33 @@
 package com.budget.buddy.api;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CLIENT_ID;
 
-import java.util.Collections;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureMockMvc
+@Import(TestJwtConfiguration.class)
 public abstract class BaseMvcIntegrationTest extends BaseIntegrationTest {
+
+  protected static final String TEST_ISSUER = "https://test-issuer.example.com";
 
   @Autowired protected ObjectMapper objectMapper;
 
   @Autowired protected MockMvcTester mvc;
+
+  @Autowired private JwtEncoder jwtEncoder;
 
   protected String json(Object obj) {
     return objectMapper.writeValueAsString(obj);
@@ -27,23 +38,38 @@ public abstract class BaseMvcIntegrationTest extends BaseIntegrationTest {
   }
 
   /**
-   * Creates a unique OIDC subject for test isolation. The provisioning filter will auto-create the
-   * local user on first request.
+   * Creates a unique OIDC subject for test isolation. The JWT converter provisions a local user on
+   * the first request.
    */
   protected String createTestUser() {
     return "test-sub-" + UUID.randomUUID();
   }
 
-  /** Returns a JWT request post-processor for the given OIDC subject. */
-  private static final String TEST_ISSUER = "https://test-issuer.example.com";
+  /** Returns a signed bearer-token request post-processor for the given OIDC identity. */
+  protected RequestPostProcessor jwtForUser(String oidcSubject) {
+    return bearerToken(signedJwt(claimsForUser(oidcSubject)));
+  }
 
-  private static final String TEST_AUDIENCE = "budget-buddy-api";
+  protected JwtClaimsSet.Builder claimsForUser(String subject) {
+    var now = Instant.now();
+    return JwtClaimsSet.builder()
+        .issuer(TEST_ISSUER)
+        .subject(subject)
+        .issuedAt(now)
+        .expiresAt(now.plusSeconds(300))
+        .audience(List.of("budget-buddy-api"))
+        .claim(CLIENT_ID, "web")
+        .claim("scope", "read write");
+  }
 
-  protected static RequestPostProcessor jwtForUser(String oidcSubject) {
-    return jwt()
-        .jwt(j ->
-            j.subject(oidcSubject)
-                .audience(Collections.singleton(TEST_AUDIENCE))
-                .issuer(TEST_ISSUER));
+  protected String signedJwt(JwtClaimsSet.Builder claims) {
+    return jwtEncoder.encode(JwtEncoderParameters.from(claims.build())).getTokenValue();
+  }
+
+  protected RequestPostProcessor bearerToken(String token) {
+    return request -> {
+      request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+      return request;
+    };
   }
 }

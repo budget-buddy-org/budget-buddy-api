@@ -98,7 +98,7 @@ endpoint).
 - **No full-object logging**: Never pass a full request/response/entity to a log statement — log only IDs and counts to avoid inadvertently leaking user data.
 - **MDC correlation**: Every request carries two MDC keys populated automatically:
   - `requestId` — set by `RequestCorrelationFilter` (propagated from `X-Request-ID` header or generated); echoed back in the response header.
-  - `userId` — set by `OidcUserProvisioningFilter` after JWT authentication resolves to a local user UUID.
+  - `userId` — set by `OidcUserMdcFilter` after JWT authentication resolves to a local user UUID.
   - Both keys appear in every log line. Do not clear or overwrite them; let the filters manage the lifecycle.
 - **Dev vs prod output**: Dev uses Spring Boot's default human-readable console pattern extended with `[requestId] [userId]`. Prod emits structured JSON (ECS format via `logging.structured.format.console: ecs`) — all MDC keys appear as top-level fields automatically.
 - **Parameterized messages**: Always use SLF4J placeholders (`log.debug("id={}", id)`) — never string concatenation.
@@ -107,18 +107,19 @@ endpoint).
 
 - **Stateless resource server**: The API validates JWTs from an external OIDC provider. No sessions, no server-side
   token storage.
-- **JIT user provisioning**: `OidcUserProvisioningFilter` runs after `BearerTokenAuthenticationFilter` and maps JWT
-  `sub` + `iss` claims to a local user via an atomic upsert (`UserService.findOrCreateByOidcSubject`, cached). It then
-  replaces the `JwtAuthenticationToken` on the `SecurityContext` with a `LocalUserAuthentication` carrying the resolved
-  local user UUID — the UUID lives in the security context, **not** a request attribute, so it propagates to any
-  context-aware thread.
+- **JIT user provisioning**: `JwtAuthenticationConverter` resolves JWT `sub` + `iss` claims to a local user via an
+  atomic upsert (`UserService.findOrCreateByOidcSubject`, cached) after the resource-server decoder validates the
+  token. It puts a `LocalUserPrincipal` carrying the resolved local user UUID and original JWT claims on the
+  `JwtAuthenticationToken` in the `SecurityContext` — the UUID lives in the security context, **not** a request
+  attribute, so it propagates to any context-aware thread. `OidcUserMdcFilter` manages request-scoped user ID logging
+  separately and always clears the MDC value.
 - **Caching**: Boot configures the named Caffeine caches in `application.yaml`. Keep both OIDC arguments in the default
   cache key. The JWT decoder customizer uses the separate `jwks` cache.
 - **Multi-issuer support**: Users are identified by the composite `(oidc_subject, oidc_issuer)` unique constraint. The
   same `sub` from different issuers creates separate users.
 - **Audience validation**: JWTs must contain an expected audience configured via `OIDC_AUDIENCES`.
 - **Ownership isolation**: All ownable entities are scoped to the authenticated user via `OwnerIdProvider<UUID>` (
-  `OidcOwnerIdProvider`), which reads the local user UUID from the `LocalUserAuthentication` on the
+  `OidcOwnerIdProvider`), which reads the local user UUID from the `LocalUserPrincipal` on the
   `SecurityContextHolder`. `OwnableEntityService` applies this owner id to every query and stamps it on create —
   subclasses inherit isolation with no extra wiring.
 - **No PII in logs**: Never log OIDC subjects or other user-identifying claims at INFO level or above. Use DEBUG.

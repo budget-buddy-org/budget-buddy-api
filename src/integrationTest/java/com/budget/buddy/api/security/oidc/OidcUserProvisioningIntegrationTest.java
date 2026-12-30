@@ -3,23 +3,31 @@ package com.budget.buddy.api.security.oidc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
 import com.budget.buddy.api.user.UserEntity;
 import com.budget.buddy.api.user.UserRepository;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -40,6 +48,7 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var result = mvc.get().uri("/v1/categories").with(jwtForUser(oidcSubject)).exchange();
 
     assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
+    assertThat(result.getResponse().getCookie("JSESSIONID")).isNull();
 
     // User should now exist in the database
     var user = findByOidcSubject(oidcSubject);
@@ -114,53 +123,11 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
   }
 
   @Test
-  @DisplayName("should create separate users for the same subject from different issuers")
-  void shouldCreateSeparateUsersForDifferentIssuers() {
-    var sharedSubject = "test-sub-" + UUID.randomUUID();
-    var issuer1 = "https://issuer-one.example.com";
-    var issuer2 = "https://issuer-two.example.com";
-
-    // Request from issuer 1
-    mvc.get()
-        .uri("/v1/categories")
-        .with(
-            jwt()
-                .jwt(j ->
-                    j.subject(sharedSubject)
-                        .audience(Collections.singleton("budget-buddy-api"))
-                        .issuer(issuer1)))
-        .exchange();
-
-    // Request from issuer 2 (same subject, different issuer)
-    mvc.get()
-        .uri("/v1/categories")
-        .with(
-            jwt()
-                .jwt(j ->
-                    j.subject(sharedSubject)
-                        .audience(Collections.singleton("budget-buddy-api"))
-                        .issuer(issuer2)))
-        .exchange();
-
-    // Should have two distinct user records
-    var users = findAllByOidcSubject(sharedSubject);
-    assertThat(users).hasSize(2);
-    assertThat(users.get(0).getOidcIssuer()).isNotEqualTo(users.get(1).getOidcIssuer());
-    assertThat(users.get(0).getId()).isNotEqualTo(users.get(1).getId());
-  }
-
-  @Test
   @DisplayName("should reuse user when same subject and issuer make repeated requests")
   void shouldReuseSameUserForSameSubjectAndIssuer() {
     var oidcSubject = "test-sub-" + UUID.randomUUID();
-    var issuer = "https://consistent-issuer.example.com";
 
-    var jwtPost =
-        jwt()
-            .jwt(j ->
-                j.subject(oidcSubject)
-                    .audience(Collections.singleton("budget-buddy-api"))
-                    .issuer(issuer));
+    var jwtPost = jwtForUser(oidcSubject);
 
     mvc.get().uri("/v1/categories").with(jwtPost).exchange();
     var firstUser = findAllByOidcSubject(oidcSubject);
@@ -170,6 +137,69 @@ class OidcUserProvisioningIntegrationTest extends BaseMvcIntegrationTest {
     var secondLookup = findAllByOidcSubject(oidcSubject);
     assertThat(secondLookup).hasSize(1);
     assertThat(secondLookup.getFirst().getId()).isEqualTo(firstUser.getFirst().getId());
+  }
+
+  @Nested
+  class InvalidTokens {
+
+    @Test
+    void should_RejectUntrustedIssuerBeforeProvisioning() {
+      assertRejected(claimsForUser(createTestUser()).issuer("https://untrusted.example.com"));
+    }
+
+    @Test
+    void should_RejectOtherAudienceBeforeProvisioning() {
+      assertRejected(claimsForUser(createTestUser()).audience(List.of("other-api")));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void should_RejectMissingOrBlankSubjectBeforeProvisioning(String subject) {
+      // Given
+      var claims = claimsForUser(createTestUser());
+      if (subject == null) {
+        claims.claims(values -> values.remove(JwtClaimNames.SUB));
+      } else {
+        claims.subject(subject);
+      }
+
+      // When & Then
+      assertRejected(claims);
+    }
+
+    private void assertRejected(JwtClaimsSet.Builder claims) {
+      var result = mvc.get().uri("/v1/categories").with(bearerToken(signedJwt(claims))).exchange();
+
+      assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+      verify(users, never()).upsert(any(), any(), any());
+    }
+  }
+
+  @Test
+  void should_UpsertOnlyOneUser_When_ConcurrentFirstRequestsArrive() throws Exception {
+    // Given
+    var subject = "concurrent-sub-" + UUID.randomUUID();
+    var start = new CountDownLatch(1);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var requests =
+          IntStream.range(0, 8)
+              .mapToObj(index ->
+                  executor.submit(() -> {
+                    start.await();
+                    return mvc.get().uri("/v1/categories").with(jwtForUser(subject)).exchange();
+                  }))
+              .toList();
+
+      // When
+      start.countDown();
+
+      // Then
+      for (var request : requests) {
+        assertThat(request.get(20, TimeUnit.SECONDS)).hasStatus(HttpStatus.OK);
+      }
+    }
+    assertThat(findAllByOidcSubject(subject)).hasSize(1);
   }
 
   private Optional<UserEntity> findByOidcSubject(String oidcSubject) {

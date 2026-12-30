@@ -1,98 +1,67 @@
 package com.budget.buddy.api.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CLIENT_ID;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.crypto.RSASSASigner;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jose.proc.SingleKeyJWSKeySelector;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
-import java.time.Instant;
-import java.util.Date;
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(
-    properties =
-        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://issuer.invalid/keys")
 class ClientAccessIntegrationTest extends BaseMvcIntegrationTest {
-  @TestConfiguration(proxyBeanMethods = false)
-  static class SigningKeys {
-    @Bean
-    RSAKey signingKey() throws Exception {
-      return new RSAKeyGenerator(2048).generate();
-    }
-
-    @Bean
-    JwkSetUriJwtDecoderBuilderCustomizer testKeys(RSAKey key) throws Exception {
-      var selector = new SingleKeyJWSKeySelector<>(JWSAlgorithm.RS256, key.toRSAPublicKey());
-      return builder ->
-          builder.jwtProcessorCustomizer(processor -> processor.setJWSKeySelector(selector));
-    }
-  }
-
-  @Autowired RSAKey key;
-  private final String subject = createTestUser();
-
-  private JWTClaimsSet.Builder claims() {
-    return new JWTClaimsSet.Builder()
-        .subject(subject)
-        .issuer("https://test-issuer.example.com")
-        .audience("budget-buddy-api")
-        .expirationTime(Date.from(Instant.now().plusSeconds(120)));
-  }
-
-  private String bearer(JWTClaimsSet.Builder claims) throws Exception {
-    var jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
-    jwt.sign(new RSASSASigner(key));
-    return "Bearer " + jwt.serialize();
-  }
 
   @ParameterizedTest
   @ValueSource(strings = {"web", "partner"})
-  void acceptsEachApprovedClient(String client) throws Exception {
-    var token = bearer(claims().claim(CLIENT_ID, client));
-    assertThat(mvc.get().uri("/v1/categories").header(AUTHORIZATION, token)).hasStatusOk();
+  void should_AllowReadsAndWrites_When_ClientIsApproved(String client) {
+    // Given
+    var token = bearerToken(signedJwt(claimsForUser(createTestUser()).claim(CLIENT_ID, client)));
+
+    // When & Then
+    assertThat(mvc.get().uri("/v1/categories").with(token)).hasStatusOk();
     assertThat(
             mvc.post()
                 .uri("/v1/categories")
-                .header(AUTHORIZATION, token)
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .with(token)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Travel\"}"))
-        .hasStatus(201);
+        .hasStatus(HttpStatus.CREATED);
   }
 
-  @Test
-  void rejectsInvalidTokensBeforeProvisioning(@Autowired JdbcClient jdbc) throws Exception {
-    for (var claims :
-        List.of(
-            claims(),
-            claims().claim(CLIENT_ID, List.of("web")),
-            claims().claim(CLIENT_ID, "unlisted").audience(List.of("other", "budget-buddy-api")),
-            claims().claim(CLIENT_ID, "web").audience("other"),
-            claims().claim(CLIENT_ID, "partner").issuer("https://other.invalid"))) {
-      assertThat(mvc.get().uri("/v1/categories").header(AUTHORIZATION, bearer(claims)))
-          .hasStatus(401);
+  @ParameterizedTest
+  @NullSource
+  @MethodSource("invalidClients")
+  void should_RejectBeforeProvisioning_When_ClientIsInvalid(
+      Object client, @Autowired JdbcClient jdbc) {
+    // Given
+    var subject = createTestUser();
+    var claims = claimsForUser(subject);
+    if (client == null) {
+      claims.claims(values -> values.remove(CLIENT_ID));
+    } else {
+      claims.claim(CLIENT_ID, client);
     }
+
+    // When
+    var result = mvc.get().uri("/v1/categories").with(bearerToken(signedJwt(claims))).exchange();
+
+    // Then
+    assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
     assertThat(
             jdbc.sql("SELECT count(*) FROM users WHERE oidc_subject = ?")
                 .param(subject)
                 .query(Long.class)
                 .single())
         .isZero();
+  }
+
+  static Stream<Object> invalidClients() {
+    return Stream.of("unlisted", List.of("web"));
   }
 }

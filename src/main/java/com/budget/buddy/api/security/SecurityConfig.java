@@ -3,8 +3,10 @@ package com.budget.buddy.api.security;
 import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CLIENT_ID;
 
 import com.budget.buddy.api.base.config.CacheNames;
-import com.budget.buddy.api.security.oidc.OidcUserProvisioningFilter;
+import com.budget.buddy.api.security.oidc.OidcLocalUserPrincipalConverter;
+import com.budget.buddy.api.security.oidc.OidcUserMdcFilter;
 import com.budget.buddy.api.user.UserService;
+import jakarta.servlet.DispatcherType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import java.util.Objects;
@@ -22,9 +24,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -46,15 +51,28 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http, UserService userService) {
+  OAuth2TokenValidator<Jwt> nonBlankSubject() {
+    return new JwtClaimValidator<String>(JwtClaimNames.SUB, StringUtils::hasText);
+  }
+
+  @Bean
+  JwtAuthenticationConverter jwtAuthenticationConverter(UserService userService) {
+    var converter = new JwtAuthenticationConverter();
+    converter.setJwtPrincipalConverter(new OidcLocalUserPrincipalConverter(userService));
+    return converter;
+  }
+
+  @Bean
+  SecurityFilterChain securityFilterChain(HttpSecurity http) {
     http.authorizeHttpRequests(auth ->
-            auth.requestMatchers(EndpointRequest.to(HealthEndpoint.class))
+            auth.dispatcherTypeMatchers(DispatcherType.ERROR)
+                .permitAll()
+                .requestMatchers(EndpointRequest.to(HealthEndpoint.class))
                 .permitAll()
                 .anyRequest()
                 .authenticated())
         .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
-        .addFilterAfter(
-            new OidcUserProvisioningFilter(userService), BearerTokenAuthenticationFilter.class)
+        .addFilterAfter(new OidcUserMdcFilter(), BearerTokenAuthenticationFilter.class)
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"));
