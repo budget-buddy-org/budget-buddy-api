@@ -1,5 +1,5 @@
 plugins {
-  id("com.budget.buddy.spring-service") version "1.3.0"
+  id("com.budget.buddy.spring-service") version "1.4.0"
 }
 
 description = "API for Budget Buddy App"
@@ -11,7 +11,6 @@ dependencies {
   implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
   implementation("org.springframework.boot:spring-boot-starter-cache")
   implementation("org.springframework.boot:spring-boot-starter-liquibase")
-  implementation("com.budget.buddy:budget-buddy-contracts:10.0.0!!")
   implementation("com.github.ben-manes.caffeine:caffeine")
   implementation("org.mapstruct:mapstruct:$mapstructVersion")
   runtimeOnly("org.postgresql:postgresql")
