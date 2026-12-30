@@ -40,7 +40,7 @@ export OIDC_ALLOWED_CLIENT_IDS="your-local-web-client-id"
 ./gradlew bootRun --args='--spring.profiles.active=dev'
 ```
 
-The API will be available at `http://localhost:8080`.
+The API listens on `http://localhost:8080` by default. Set `SERVER_PORT` to change the local port.
 
 ## Running with Docker Compose
 
@@ -54,6 +54,8 @@ docker compose up -d
 # View logs
 docker compose logs -f app
 ```
+
+The `prod` profile uses forwarded headers to resolve the external scheme and host. Only expose the API through a trusted proxy that overwrites these headers.
 
 ### Environment Variables
 
