@@ -1,11 +1,10 @@
 package com.budget.buddy.budget_buddy_api.base.config;
 
-import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.context.annotation.Configuration;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
-@Configuration(proxyBeanMethods = false)
-@EnableCaching
-public class CacheConfig {
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class CacheNames {
 
   /** Maps {@code (issuer, subject) → localUserId} for the OIDC JIT-provisioning lookup. */
   public static final String LOCAL_USER_IDS = "localUserIds";

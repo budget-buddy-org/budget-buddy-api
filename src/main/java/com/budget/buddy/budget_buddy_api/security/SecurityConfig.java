@@ -2,7 +2,7 @@ package com.budget.buddy.budget_buddy_api.security;
 
 import static org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames.CLIENT_ID;
 
-import com.budget.buddy.budget_buddy_api.base.config.CacheConfig;
+import com.budget.buddy.budget_buddy_api.base.config.CacheNames;
 import com.budget.buddy.budget_buddy_api.security.oidc.OidcUserProvisioningFilter;
 import com.budget.buddy.budget_buddy_api.user.UserService;
 import jakarta.validation.constraints.NotBlank;
@@ -62,13 +62,11 @@ public class SecurityConfig {
     return http.build();
   }
 
-  /**
-   * Attaches the {@link CacheConfig#JWKS} cache to the auto-configured {@code NimbusJwtDecoder}.
-   */
+  /** Attaches the {@link CacheNames#JWKS} cache to the auto-configured {@code NimbusJwtDecoder}. */
   @Bean
   JwkSetUriJwtDecoderBuilderCustomizer jwkSetUriJwtDecoderBuilderCustomizer(
       CacheManager cacheManager) {
-    var cache = Objects.requireNonNull(cacheManager.getCache(CacheConfig.JWKS));
+    var cache = Objects.requireNonNull(cacheManager.getCache(CacheNames.JWKS));
     return builder -> builder.cache(cache);
   }
 }

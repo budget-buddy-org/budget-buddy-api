@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.budget.buddy.budget_buddy_api.BaseIntegrationTest;
-import com.budget.buddy.budget_buddy_api.base.config.CacheConfig;
+import com.budget.buddy.budget_buddy_api.base.config.CacheNames;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -58,7 +58,7 @@ class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {
   @Nested
   class Caching {
     @ParameterizedTest
-    @ValueSource(strings = {CacheConfig.LOCAL_USER_IDS, CacheConfig.JWKS})
+    @ValueSource(strings = {CacheNames.LOCAL_USER_IDS, CacheNames.JWKS})
     void should_ExpireAfterOneHour_When_CacheIsConfigured(String name) {
       // Given
       var cache = cacheManager.getCache(name);
@@ -79,7 +79,7 @@ class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {
       jwkSetUriJwtDecoderBuilderCustomizer.customize(builder);
 
       // Then
-      verify(builder).cache(cacheManager.getCache(CacheConfig.JWKS));
+      verify(builder).cache(cacheManager.getCache(CacheNames.JWKS));
     }
   }
 }
