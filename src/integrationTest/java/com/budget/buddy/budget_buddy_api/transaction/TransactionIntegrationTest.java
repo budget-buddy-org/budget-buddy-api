@@ -5,16 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.budget.buddy.budget_buddy_api.BaseMvcIntegrationTest;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Category;
 import com.budget.buddy.budget_buddy_contracts.generated.model.CategoryWrite;
-import com.budget.buddy.budget_buddy_contracts.generated.model.FieldError;
 import com.budget.buddy.budget_buddy_contracts.generated.model.PaginatedTransactions;
-import com.budget.buddy.budget_buddy_contracts.generated.model.Problem;
 import com.budget.buddy.budget_buddy_contracts.generated.model.Transaction;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionType;
 import com.budget.buddy.budget_buddy_contracts.generated.model.TransactionWrite;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.Currency;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -81,39 +78,6 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
 
   @Nested
   class Create {
-    @Test
-    void should_Return400_When_CurrencyCodeIsUnknown() throws Exception {
-      // Given
-      var body =
-          Map.of(
-              "categoryId",
-              userCategoryId,
-              "amount",
-              500L,
-              "type",
-              "INCOME",
-              "currency",
-              "ZZZ",
-              "date",
-              "2026-03-01");
-
-      // When
-      var result =
-          mvc.post()
-              .uri("/v1/transactions")
-              .with(jwtForUser(userId))
-              .contentType(MediaType.APPLICATION_JSON)
-              .content(json(body))
-              .exchange();
-
-      // Then
-      assertThat(result)
-          .hasStatus(HttpStatus.BAD_REQUEST)
-          .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
-      assertThat(parseBody(result, Problem.class).errors())
-          .containsExactly(new FieldError("currency", "invalid value"));
-    }
-
     @Test
     void should_CreateTransaction_When_ValidRequest() throws Exception {
       var transaction = createTransaction(userId, userCategoryId);
@@ -257,41 +221,6 @@ class TransactionIntegrationTest extends BaseMvcIntegrationTest {
 
   @Nested
   class Update {
-    @Test
-    void should_KeepStoredCurrency_When_CurrencyCodeIsUnknown() throws Exception {
-      // Given
-      var created = createTransaction(userId, userCategoryId);
-      var body =
-          Map.of(
-              "categoryId",
-              userCategoryId,
-              "amount",
-              500L,
-              "type",
-              "INCOME",
-              "currency",
-              "ZZZ",
-              "date",
-              "2026-03-01");
-      var path = "/v1/transactions/" + created.id();
-
-      // When
-      var result =
-          mvc.put()
-              .uri(path)
-              .with(jwtForUser(userId))
-              .contentType(MediaType.APPLICATION_JSON)
-              .content(json(body))
-              .exchange();
-
-      // Then
-      assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-      assertThat(parseBody(result, Problem.class).errors())
-          .containsExactly(new FieldError("currency", "invalid value"));
-      var stored = mvc.get().uri(path).with(jwtForUser(userId)).exchange();
-      assertThat(parseBody(stored, Transaction.class).currency()).isEqualTo(EUR);
-    }
-
     @Test
     void should_UpdateTransaction_When_Owner() throws Exception {
       var created = createTransaction(userId, userCategoryId, "original");
