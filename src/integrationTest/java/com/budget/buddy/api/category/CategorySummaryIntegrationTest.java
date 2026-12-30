@@ -3,6 +3,7 @@ package com.budget.buddy.api.category;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseMvcIntegrationTest;
+import com.budget.buddy.contracts.generated.model.Category;
 import com.budget.buddy.contracts.generated.model.CategorySpendingRow;
 import com.budget.buddy.contracts.generated.model.CategorySpendingSummary;
 import com.budget.buddy.contracts.generated.model.CategoryWrite;
@@ -42,7 +43,7 @@ class CategorySummaryIntegrationTest extends BaseMvcIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(json(body))
             .exchange();
-    return parseBody(result, com.budget.buddy.contracts.generated.model.Category.class).id();
+    return parseBody(result, Category.class).id();
   }
 
   private void createTransaction(
