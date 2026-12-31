@@ -20,6 +20,10 @@ spring:
           audiences: ${OIDC_AUDIENCES}
 
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
   endpoint:
     health:
       group:
