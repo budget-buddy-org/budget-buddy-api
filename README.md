@@ -83,23 +83,17 @@ Authentication is handled by an external OIDC provider. The API is a stateless r
 
 #### Signing key cache
 
-A transient DNS failure during a JWKS fetch interrupted authentication in
-[#152](https://github.com/budget-buddy-org/budget-buddy-api/issues/152). We keep the one-hour Caffeine
-cache to reduce exposure to these failures. Each API instance fetches keys on demand.
+Each API instance uses [Spring Security’s default five-minute JWKS cache](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
+The first request after expiry fetches the keys. With steady traffic and a known key, this means about
+12 fetches per hour, up from one with the former one-hour Caffeine policy. The shorter lifetime limits
+how long a removed key can remain trusted. Both policies refresh immediately for an unknown key ID.
+Replacing key material under the same ID can cause signature failures until the next refresh.
 
-| Policy | First request after expiry | Fetches per hour under steady traffic with a known key |
-| --- | --- | --- |
-| Caffeine (configured) | After one hour from write | About 1 |
-| [Spring Security default](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) (Nimbus) | After five minutes | About 12 |
-
-Both policies can verify a known key offline while the set is warm. A new key ID triggers an immediate
-refresh, so rotation to a new ID need not wait for expiry. A removed key may remain trusted until the
-next refresh, and replacing key material under the same ID can cause signature failures until then.
-
-A required fetch that fails blocks validation of that token. On an unknown key ID, Spring clears the
-Caffeine entry before fetching, so a failed refresh also forces the next known key to use the network.
-Nimbus retains its previous unexpired set in this case. Neither policy guarantees availability through
-an outage that lasts beyond expiry.
+A DNS failure interrupted authentication in [#152](https://github.com/budget-buddy-org/budget-buddy-api/issues/152).
+More frequent fetches increase exposure to such failures. A warm cache lets known keys work offline
+until expiry. If a new key triggers a failed refresh, Nimbus retains the unexpired set, so existing
+keys still work. The previous Spring cache integration cleared the set before fetching. Both policies
+reject tokens that require a fetch while the endpoint is unavailable.
 
 ### Categories
 

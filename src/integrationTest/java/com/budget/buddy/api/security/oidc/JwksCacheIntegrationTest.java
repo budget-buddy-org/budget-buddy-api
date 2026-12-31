@@ -7,7 +7,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.budget.buddy.api.BaseIntegrationTest;
-import com.budget.buddy.api.base.config.CacheNames;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -15,37 +14,30 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.net.UnknownHostException;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.JwkSetUriJwtDecoderBuilderCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
 class JwksCacheIntegrationTest extends BaseIntegrationTest {
   private static final String URI = "https://issuer.invalid/keys";
-  private static RSAKey current;
-  private static RSAKey next;
+  private RSAKey current;
+  private RSAKey next;
 
   // NimbusJwtDecoder still exposes only RestOperations for its HTTP transport.
   @SuppressWarnings("removal")
@@ -62,41 +54,27 @@ class JwksCacheIntegrationTest extends BaseIntegrationTest {
     JwkSetUriJwtDecoderBuilderCustomizer stubTransport() {
       return builder -> builder.restOperations(client);
     }
-
-    JwtDecoder defaultDecoder() {
-      return NimbusJwtDecoder.withJwkSetUri(URI).restOperations(client).build();
-    }
   }
 
-  enum Policy {
-    CAFFEINE,
-    DEFAULT
-  }
-
-  @Autowired private JwtDecoder bootDecoder;
-  @Autowired private Transport transport;
-  @Autowired private CacheManager caches;
+  @Autowired private JwtDecoder decoder;
   @Autowired private MockRestServiceServer server;
-  private CaffeineCache cache;
+  private String first;
 
-  @BeforeAll
-  static void generateKeys() throws JOSEException {
-    current = new RSAKeyGenerator(2048).keyID("current").generate();
-    next = new RSAKeyGenerator(2048).keyID("next").generate();
-  }
-
-  @BeforeEach
-  void resetEndpoint() {
-    cache = (CaffeineCache) caches.getCache(CacheNames.JWKS);
-    cache.clear();
+  @AfterEach
+  void resetServer() {
     server.reset();
   }
 
-  private JwtDecoder decoder(Policy policy) {
-    return switch (policy) {
-      case CAFFEINE -> bootDecoder;
-      case DEFAULT -> transport.defaultDecoder();
-    };
+  @BeforeEach
+  void warmCache() throws JOSEException {
+    // The decoder is shared across tests. Fresh key IDs force one fetch even with a warm set.
+    current = new RSAKeyGenerator(2048).keyIDFromThumbprint(true).generate();
+    next = new RSAKeyGenerator(2048).keyIDFromThumbprint(true).generate();
+    first = token(current, current.getKeyID());
+    expectFetch(current);
+    assertThat(decoder.decode(first).getSubject()).isEqualTo("alice");
+    server.verify();
+    server.reset();
   }
 
   private void expectFetch(RSAKey key) {
@@ -122,35 +100,25 @@ class JwksCacheIntegrationTest extends BaseIntegrationTest {
 
   @Nested
   class Rotation {
-    @ParameterizedTest
-    @EnumSource(Policy.class)
-    void should_RefreshOnce_When_NewKeyAppears(Policy policy) throws JOSEException {
+    @Test
+    void should_RefreshOnce_When_NewKeyAppears() throws JOSEException {
       // Given
-      var decoder = decoder(policy);
-      var first = token(current, current.getKeyID());
       var rotated = token(next, next.getKeyID());
-      expectFetch(current);
       expectFetch(next);
 
       // When & Then
-      assertThat(decoder.decode(first).getSubject()).isEqualTo("alice");
       assertThat(decoder.decode(first).getSubject()).isEqualTo("alice");
       assertThat(decoder.decode(rotated).getSubject()).isEqualTo("alice");
       assertThat(decoder.decode(rotated).getSubject()).isEqualTo("alice");
       server.verify();
     }
 
-    @ParameterizedTest
-    @EnumSource(Policy.class)
-    void should_RejectInvalidSignatureAndUnpublishedKey_When_CacheIsWarm(Policy policy)
-        throws JOSEException {
+    @Test
+    void should_RejectInvalidSignatureAndUnpublishedKey_When_CacheIsWarm() throws JOSEException {
       // Given
-      var decoder = decoder(policy);
       var invalid = token(next, current.getKeyID());
       var unknown = token(next, next.getKeyID());
       expectFetch(current);
-      expectFetch(current);
-      decoder.decode(token(current, current.getKeyID()));
 
       // When & Then
       assertThatThrownBy(() -> decoder.decode(invalid))
@@ -165,18 +133,13 @@ class JwksCacheIntegrationTest extends BaseIntegrationTest {
 
   @Nested
   class Availability {
-    @ParameterizedTest
-    @EnumSource(Policy.class)
-    void should_RequireNetworkOnlyForRefresh_When_DnsFails(Policy policy) throws JOSEException {
+    @Test
+    void should_RequireNetworkOnlyForRefresh_When_DnsFails() throws JOSEException {
       // Given
-      var decoder = decoder(policy);
-      var first = token(current, current.getKeyID());
       var rotated = token(next, next.getKeyID());
-      expectFetch(current);
       server
           .expect(requestTo(URI))
           .andRespond(withException(new UnknownHostException("issuer.invalid")));
-      decoder.decode(first);
 
       // When & Then
       assertThat(decoder.decode(first).getSubject()).isEqualTo("alice");
@@ -186,37 +149,10 @@ class JwksCacheIntegrationTest extends BaseIntegrationTest {
       server.verify();
       server.reset();
 
-      // Spring invalidates the external cache before the failed fetch. Nimbus retains its set.
-      if (policy == Policy.CAFFEINE) {
-        expectFetch(current);
-      }
-      expectFetch(next);
+      // A failed refresh leaves the previous unexpired key available without another fetch.
       assertThat(decoder.decode(first).getSubject()).isEqualTo("alice");
+      expectFetch(next);
       assertThat(decoder.decode(rotated).getSubject()).isEqualTo("alice");
-      server.verify();
-    }
-
-    @Test
-    void should_RefetchKnownKey_When_CaffeineEntryExpires() throws JOSEException {
-      // Given
-      var expiry = cache.getNativeCache().policy().expireAfterWrite().orElseThrow();
-      var lifetime = expiry.getExpiresAfter();
-      assertThat(Duration.ofMillis(JWKSourceBuilder.DEFAULT_CACHE_TIME_TO_LIVE))
-          .isEqualTo(Duration.ofMinutes(5));
-      var first = token(current, current.getKeyID());
-      expectFetch(current);
-      expectFetch(current);
-      bootDecoder.decode(first);
-
-      // When
-      try {
-        expiry.setExpiresAfter(Duration.ZERO);
-        bootDecoder.decode(first);
-      } finally {
-        expiry.setExpiresAfter(lifetime);
-      }
-
-      // Then
       server.verify();
     }
   }

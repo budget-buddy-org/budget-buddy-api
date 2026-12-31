@@ -3,13 +3,10 @@ package com.budget.buddy.api.security.oidc;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.budget.buddy.api.BaseIntegrationTest;
-import com.budget.buddy.api.base.config.CacheNames;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCache;
@@ -47,19 +44,22 @@ class JwtValidationConfigIntegrationTest extends BaseIntegrationTest {
         .isNotBlank();
   }
 
-  @Nested
-  class Caching {
-    @ParameterizedTest
-    @ValueSource(strings = {CacheNames.LOCAL_USER_IDS, CacheNames.JWKS})
-    void should_ExpireAfterOneHour_When_CacheIsConfigured(String name) {
-      // Given
-      var cache = cacheManager.getCache(name);
+  @Test
+  void should_UseFiveMinuteNimbusDefault() {
+    // When & Then
+    assertThat(Duration.ofMillis(JWKSourceBuilder.DEFAULT_CACHE_TIME_TO_LIVE))
+        .isEqualTo(Duration.ofMinutes(5));
+  }
 
-      // When
-      var policy = ((CaffeineCache) cache).getNativeCache().policy().expireAfterWrite();
+  @Test
+  void should_ExpireLocalUserIdsAfterOneHour() {
+    // Given
+    var cache = (CaffeineCache) cacheManager.getCache("localUserIds");
 
-      // Then
-      assertThat(policy.orElseThrow().getExpiresAfter()).isEqualTo(Duration.ofHours(1));
-    }
+    // When
+    var policy = cache.getNativeCache().policy().expireAfterWrite();
+
+    // Then
+    assertThat(policy.orElseThrow().getExpiresAfter()).isEqualTo(Duration.ofHours(1));
   }
 }
