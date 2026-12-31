@@ -81,6 +81,26 @@ Authentication is handled by an external OIDC provider. The API is a stateless r
 - **Multi-issuer support** — The same `sub` claim from different issuers is treated as separate users (composite unique constraint on `oidc_subject + oidc_issuer`).
 - **JIT provisioning** — On first authenticated request, a local user is automatically created by mapping the JWT `sub` and `iss` claims to a local user record.
 
+#### Signing key cache
+
+A transient DNS failure during a JWKS fetch interrupted authentication in
+[#152](https://github.com/budget-buddy-org/budget-buddy-api/issues/152). We keep the one-hour Caffeine
+cache to reduce exposure to these failures. Each API instance fetches keys on demand.
+
+| Policy | First request after expiry | Fetches per hour under steady traffic with a known key |
+| --- | --- | --- |
+| Caffeine (configured) | After one hour from write | About 1 |
+| [Spring Security default](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) (Nimbus) | After five minutes | About 12 |
+
+Both policies can verify a known key offline while the set is warm. A new key ID triggers an immediate
+refresh, so rotation to a new ID need not wait for expiry. A removed key may remain trusted until the
+next refresh, and replacing key material under the same ID can cause signature failures until then.
+
+A required fetch that fails blocks validation of that token. On an unknown key ID, Spring clears the
+Caffeine entry before fetching, so a failed refresh also forces the next known key to use the network.
+Nimbus retains its previous unexpired set in this case. Neither policy guarantees availability through
+an outage that lasts beyond expiry.
+
 ### Categories
 
 | Method   | Endpoint                      | Description                      |

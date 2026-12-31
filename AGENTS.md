@@ -115,6 +115,8 @@ endpoint).
   separately and always clears the MDC value.
 - **Caching**: Boot configures the named Caffeine caches in `application.yaml`. Keep both OIDC arguments in the default
   cache key. The JWT decoder customizer uses the separate `jwks` cache.
+  Verify changes to that policy in `JwksCacheIntegrationTest` with signed tokens and Spring’s mock HTTP server.
+  The MVC test key selector bypasses JWKS retrieval.
 - **Multi-issuer support**: Users are identified by the composite `(oidc_subject, oidc_issuer)` unique constraint. The
   same `sub` from different issuers creates separate users.
 - **Audience validation**: JWTs must contain an expected audience configured via `OIDC_AUDIENCES`.
