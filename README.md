@@ -160,6 +160,27 @@ The shared `application` profile creates GitHub releases from commits on `main`.
 ./gradlew check                 # Run all tests + quality checks
 ```
 
+## OTLP metrics
+
+Metrics export is disabled by default. To send Micrometer metrics to a private
+OTLP/HTTP collector, set the following on the API service. Replace the example
+hostname with one reachable from the API container.
+
+```dotenv
+MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=true
+MANAGEMENT_OTLP_METRICS_EXPORT_URL=http://collector:4318/v1/metrics
+MANAGEMENT_OTLP_METRICS_EXPORT_STEP=60s
+MANAGEMENT_METRICS_DISTRIBUTION_SLO_HTTP_SERVER_REQUESTS=25ms,50ms,100ms,250ms,500ms,1s,2s,5s
+```
+
+The last setting adds eight finite latency buckets per HTTP label combination
+for percentile estimates. Omit it if you only need request counts and averages.
+
+The service name is `budget-buddy-api`. Keep cloud credentials on the collector.
+No additional Actuator endpoints are needed. Check for HTTP request counts,
+JVM memory and HikariCP pool metrics after two export intervals. To stop
+exporting, set the enabled flag to false and restart the API.
+
 ## Health Check
 
 Only Actuator health is exposed over HTTP. Anonymous requests return status without
