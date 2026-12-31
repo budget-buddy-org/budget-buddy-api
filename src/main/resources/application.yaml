@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: classpath:budget-buddy-observability.properties
   application:
     name: budget-buddy-api
   cache:
@@ -20,10 +22,6 @@ spring:
           audiences: ${OIDC_AUDIENCES}
 
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
   endpoint:
     health:
       group:

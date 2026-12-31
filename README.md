@@ -160,7 +160,16 @@ The shared `application` profile creates GitHub releases from commits on `main`.
 ./gradlew check                 # Run all tests + quality checks
 ```
 
-## OTLP metrics
+## Observability
+
+The service imports `budget-buddy-observability.properties` from the shared
+Spring service convention. Metrics, traces and logs have separate export
+settings and default to off. Keep trace export disabled until the private
+Alloy trace pipeline is ready.
+
+Spring MVC handles incoming trace context for `budget-buddy-api`.
+
+### OTLP metrics
 
 Metrics export is disabled by default. To send Micrometer metrics to a private
 OTLP/HTTP collector, set the following on the API service. Replace the example
