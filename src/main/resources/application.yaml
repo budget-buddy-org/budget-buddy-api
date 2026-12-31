@@ -2,7 +2,7 @@ spring:
   application:
     name: budget-buddy-api
   cache:
-    cache-names: [localUserIds, jwks]
+    cache-names: [localUserIds]
     caffeine:
       spec: expireAfterWrite=1h
   jackson:

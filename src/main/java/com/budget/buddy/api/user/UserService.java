@@ -1,11 +1,11 @@
 package com.budget.buddy.api.user;
 
-import com.budget.buddy.api.base.config.CacheNames;
 import com.budget.buddy.api.base.crudl.ownable.OwnerIdProvider;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -16,12 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
  * OIDC login.
  *
  * <p>Resolved {@code (issuer, subject) → localUserId} mappings are cached via Spring's cache
- * abstraction (see {@link CacheNames#LOCAL_USER_IDS}). The hot authentication path therefore
- * touches the database only on the first request from each OIDC user — subsequent requests are
- * served from the cache.
+ * abstraction. The hot authentication path therefore touches the database only on the first request
+ * from each OIDC user — subsequent requests are served from the cache.
  */
 @Slf4j
 @Service
+@CacheConfig(cacheNames = "localUserIds")
 @RequiredArgsConstructor
 public class UserService {
 
@@ -38,14 +38,14 @@ public class UserService {
    * @param oidcIssuer the OIDC issuer URI (JWT iss claim)
    * @return the local user's UUID
    */
-  @Cacheable(CacheNames.LOCAL_USER_IDS)
+  @Cacheable
   public UUID findOrCreateByOidcSubject(String oidcSubject, String oidcIssuer) {
     log.debug("Cache miss: resolving local user from DB for issuer={}", oidcIssuer);
     return repository.upsert(idGenerator.get(), oidcSubject, oidcIssuer);
   }
 
   @Transactional
-  @CacheEvict(value = CacheNames.LOCAL_USER_IDS, allEntries = true)
+  @CacheEvict(allEntries = true)
   public void deleteCurrentUser() {
     var userId = ownerIdProvider.get();
     log.info("Deleting user account id={}", userId);

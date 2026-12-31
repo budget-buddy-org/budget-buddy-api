@@ -113,8 +113,10 @@ endpoint).
   `JwtAuthenticationToken` in the `SecurityContext` — the UUID lives in the security context, **not** a request
   attribute, so it propagates to any context-aware thread. `OidcUserMdcFilter` manages request-scoped user ID logging
   separately and always clears the MDC value.
-- **Caching**: Boot configures the named Caffeine caches in `application.yaml`. Keep both OIDC arguments in the default
-  cache key. The JWT decoder customizer uses the separate `jwks` cache.
+- **Caching**: Caffeine caches local user IDs for one hour. Keep both OIDC arguments in the default cache key.
+  Use Spring Security’s default five-minute JWKS cache on the Boot-configured decoder.
+  Verify changes to that policy in `JwksCacheIntegrationTest` with signed tokens and Spring’s mock HTTP server.
+  The MVC test key selector bypasses JWKS retrieval.
 - **Multi-issuer support**: Users are identified by the composite `(oidc_subject, oidc_issuer)` unique constraint. The
   same `sub` from different issuers creates separate users.
 - **Audience validation**: JWTs must contain an expected audience configured via `OIDC_AUDIENCES`.
