@@ -164,10 +164,19 @@ The shared `application` profile creates GitHub releases from commits on `main`.
 
 The service imports `budget-buddy-observability.properties` from the shared
 Spring service convention. Metrics, traces and logs have separate export
-settings and default to off. Keep trace export disabled until the private
-Alloy trace pipeline is ready.
+settings and default to off. Enable each signal only after its private Alloy
+pipeline is ready.
 
 Spring MVC handles incoming trace context for `budget-buddy-api`.
+
+### OTLP logs
+
+Set `MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED=true` and
+`MANAGEMENT_OPENTELEMETRY_LOGGING_EXPORT_OTLP_ENDPOINT` to the private
+collector URL ending in `/v1/logs`. The shared Logback appender exports
+application WARN and ERROR events with fixed bodies and active trace IDs.
+Detailed messages and exceptions stay in the local console. A quiet API
+may emit no records. Disable log export independently to roll back.
 
 ### OTLP metrics
 

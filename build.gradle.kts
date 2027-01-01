@@ -1,5 +1,5 @@
 plugins {
-  id("com.budget.buddy.spring-service") version "1.6.0"
+  id("com.budget.buddy.spring-service") version "1.7.0"
 }
 
 description = "API for Budget Buddy App"
