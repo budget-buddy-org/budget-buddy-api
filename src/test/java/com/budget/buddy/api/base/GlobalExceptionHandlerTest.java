@@ -22,6 +22,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -47,6 +49,31 @@ class GlobalExceptionHandlerTest {
   private final ServletWebRequest request =
       new ServletWebRequest(new MockHttpServletRequest("GET", INSTANCE.getPath()));
   @InjectMocks private GlobalExceptionHandler handler;
+
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void should_LogFailureLocationsWithoutPrivateDetails(CapturedOutput output) {
+    var failure = new IllegalArgumentException("private-input", new Exception("private-cause"));
+    failure.addSuppressed(new Exception("private-suppressed"));
+    failure.setStackTrace(
+        new StackTraceElement[] {
+          new StackTraceElement("ExampleService", "save", "ExampleService.java", 42)
+        });
+
+    handler.handleAccessDenied(new AccessDeniedException("private-access"), request);
+    handler.handleAuthentication(new BadCredentialsException("private-token"), request);
+    handler.handleUnsupported(new UnsupportedOperationException("private-operation"), request);
+    handler.handleUnexpected(failure, request);
+
+    assertThat(output.getAll())
+        .contains(
+            "Access denied: AccessDeniedException",
+            "Authentication failed: BadCredentialsException",
+            "Unsupported operation: UnsupportedOperationException",
+            "Unhandled exception: java.lang.IllegalArgumentException",
+            "ExampleService.save(ExampleService.java:42)")
+        .doesNotContain("private-");
+  }
 
   private static ProblemDetail assertProblem(ResponseEntity<Object> response, HttpStatus status) {
     assertThat(response).isNotNull();

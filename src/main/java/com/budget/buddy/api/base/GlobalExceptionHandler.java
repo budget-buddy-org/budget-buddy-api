@@ -133,13 +133,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(AccessDeniedException.class)
   ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
-    log.warn("Access denied: {}", ex.getMessage());
+    log.warn("Access denied: {}", ex.getClass().getSimpleName());
     return problemResponse(HttpStatus.FORBIDDEN, "Access denied", request);
   }
 
   @ExceptionHandler(AuthenticationException.class)
   ResponseEntity<Object> handleAuthentication(AuthenticationException ex, WebRequest request) {
-    log.warn("Authentication failed: {}", ex.getMessage());
+    log.warn("Authentication failed: {}", ex.getClass().getSimpleName());
     return problemResponse(HttpStatus.UNAUTHORIZED, "Authentication failed", request);
   }
 
@@ -163,13 +163,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(UnsupportedOperationException.class)
   ResponseEntity<Object> handleUnsupported(UnsupportedOperationException ex, WebRequest request) {
-    log.warn("Unsupported operation: {}", ex.getMessage());
+    log.warn("Unsupported operation: {}", ex.getClass().getSimpleName());
     return problemResponse(HttpStatus.NOT_IMPLEMENTED, "Operation not supported", request);
   }
 
   @ExceptionHandler(Exception.class)
   @Nullable ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
-    log.error("Unhandled exception", ex);
+    // Keep the failure location without copying sensitive messages, causes or suppressed errors.
+    var diagnostic = new Exception();
+    diagnostic.setStackTrace(ex.getStackTrace());
+    log.error("Unhandled exception: {}", ex.getClass().getName(), diagnostic);
     return handleExceptionInternal(
         ex, null, HttpHeaders.EMPTY, HttpStatus.INTERNAL_SERVER_ERROR, request);
   }
