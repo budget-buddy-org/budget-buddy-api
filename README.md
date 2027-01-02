@@ -174,9 +174,13 @@ Spring MVC handles incoming trace context for `budget-buddy-api`.
 Set `MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED=true` and
 `MANAGEMENT_OPENTELEMETRY_LOGGING_EXPORT_OTLP_ENDPOINT` to the private
 collector URL ending in `/v1/logs`. The shared Logback appender exports
-application WARN and ERROR events with fixed bodies and active trace IDs.
-Detailed messages and exceptions stay in the local console. A quiet API
-may emit no records. Disable log export independently to roll back.
+application WARN and ERROR events with formatted messages, logger names,
+exception details and active trace IDs. MDC and structured key-value pairs
+are excluded. Keep sensitive data out of messages and throwables. The global
+exception handler logs the failure class and original frames for unexpected
+errors without forwarding raw messages, causes or suppressed exceptions.
+Collector filters may still replace messages and remove exception attributes.
+Disable log export independently to roll back.
 
 ### OTLP metrics
 
